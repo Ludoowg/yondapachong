@@ -1,0 +1,99 @@
+from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, ConfigDict, EmailStr
+
+
+
+class User(BaseModel):
+    username: str
+    email: EmailStr
+    password_hash: str
+
+class UserOut(BaseModel):
+    id : int
+    username: str
+    email: EmailStr
+
+    model_config = ConfigDict(from_attributes=True)
+
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str 
+
+
+
+class Subreddit(BaseModel):
+    reddit_id: str
+    name: str
+    title: Optional[str] = None
+    description: Optional[str] = None
+    weekly_active_users: Optional[int] = None
+    weekly_contributions: Optional[int] = None
+    fetched_at: datetime
+
+class SubredditOut(BaseModel):
+    id: int
+    reddit_id: str
+    name: str
+    title: Optional[str] = None
+    description: Optional[str] = None
+    weekly_active_users: Optional[int] = None
+    weekly_contributions: Optional[int] = None
+    fetched_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+
+class Post(BaseModel):
+    reddit_id: str
+    subreddit_id: int
+    author: Optional[str] = None
+    title: str
+    content: Optional[str] = None
+    url: str
+    created_at: datetime
+    fetched_at: datetime
+
+class PostOut(BaseModel):
+    id: int
+    reddit_id: str
+    subreddit_id: int
+    author: Optional[str] = None
+    title: str
+    content: Optional[str] = None
+    url: str
+    created_at: datetime
+    fetched_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+
+class Comment(BaseModel):
+    reddit_id: str
+    post_id: int
+    author: Optional[str] = None
+    title: str
+    content: Optional[str] = None
+    created_at: datetime
+    fetched_at: datetime
+
+class CommentOut(BaseModel):
+    id: int
+    reddit_id: str
+    post_id: int
+    author: Optional[str] = None
+    title: str
+    content: Optional[str] = None
+    created_at: datetime
+    fetched_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
