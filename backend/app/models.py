@@ -111,6 +111,10 @@ class Search(Base):
 
     sources = Column(JSONB, nullable=True)
 
+    status = Column(String(20), nullable=False, default="pending", server_default="pending")
+
+    error = Column(Text, nullable=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     user = relationship("User", back_populates="searches")

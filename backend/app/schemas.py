@@ -1,13 +1,13 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 
 class User(BaseModel):
-    username: str
+    username: str = Field(min_length=3, max_length=50)
     email: EmailStr
-    password_hash: str
+    password_hash: str = Field(min_length=8, max_length=128)
 
 
 class UserOut(BaseModel):
@@ -107,8 +107,10 @@ class Search(BaseModel):
     id: int
     user_id: int
     query: str
+    status: str
     response: str | None = None
     sources: list[Source] | None = None
+    error: str | None = None
     created_at: datetime
     subreddits: list[SubredditOut] = []
     posts: list[PostOut] = []
@@ -116,7 +118,12 @@ class Search(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 class SearchCreate(BaseModel):
-    query: str
+    query: str = Field(min_length=3, max_length=255)
+
+
+class SearchAccepted(BaseModel):
+    id: int
+    status: str
 
 
 class RagChunk(BaseModel):

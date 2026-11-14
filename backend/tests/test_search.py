@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from app import models, schemas
@@ -29,14 +31,19 @@ def test_create_search(authorized_client, session, monkeypatch):
 
     res = authorized_client.post("/search/", json={"query": "How do SaaS founders validate ideas?"})
 
-    assert res.status_code == 201
-    assert res.json()["query"] == "How do SaaS founders validate ideas?"
+    assert res.status_code == 202
+    body = res.json()
+    assert body["status"] == "pending"
+    assert "id" in body
 
-    search = session.query(models.Search).filter(models.Search.query == "How do SaaS founders validate ideas?").first()
+    session.expire_all()
+    search = session.query(models.Search).filter(models.Search.id == body["id"]).one()
 
-    assert search is not None
+    assert search.query == "How do SaaS founders validate ideas?"
     assert search.embedding is not None
     assert len(search.embedding) == 384
+    assert search.status == "done"
+    assert search.error is None
 
 
 def test_create_search_uses_query_prefix(authorized_client, monkeypatch):
@@ -126,23 +133,17 @@ def test_search_persists_rag_response_and_sources(authorized_client, session, mo
     )
     _stub_search_pipeline(monkeypatch, llm_response)
 
-    pending = models.Search(user_id=session.query(models.User).first().id, query="before rag")
-    session.add(pending)
-    session.commit()
-    session.refresh(pending)
-    assert pending.response is None
-    assert pending.sources is None
-    session.delete(pending)
-    session.commit()
-
     res = authorized_client.post("/search/", json={"query": "How to validate a SaaS idea?"})
 
-    assert res.status_code == 201
+    assert res.status_code == 202
+    assert res.json()["status"] == "pending"
+    search_id = res.json()["id"]
 
-    search = session.query(models.Search).filter(models.Search.query == "How to validate a SaaS idea?").one()
-    session.expire(search)
-    stored = session.query(models.Search).filter(models.Search.id == search.id).one()
+    session.expire_all()
+    stored = session.query(models.Search).filter(models.Search.id == search_id).one()
 
+    assert stored.status == "done"
+    assert stored.error is None
     assert stored.response == llm_response.response
     assert stored.sources == [source.model_dump() for source in llm_response.sources]
 
@@ -157,38 +158,63 @@ def test_search_persists_rag_response_and_sources(authorized_client, session, mo
     fetched = authorized_client.get(f"/search/{stored.id}")
 
     assert fetched.status_code == 200
+    assert fetched.json()["status"] == "done"
+    assert fetched.json()["error"] is None
     assert fetched.json()["response"] == llm_response.response
     assert fetched.json()["sources"] == [source.model_dump() for source in llm_response.sources]
     assert calls["rag"] == 0
 
 
-def test_failed_pipeline_deletes_incomplete_search(authorized_client, session, monkeypatch):
+def test_failed_pipeline_marks_search_as_failed(authorized_client, session, monkeypatch):
     _stub_search_pipeline(
         monkeypatch,
         schemas.SearchResult(query="How do SaaS founders validate ideas?", response="unused", sources=[]),
     )
 
     def failing_parse(items, db, search):
-        subreddit = models.Subreddits(
-            reddit_id="t5_failed",
-            name="SaaS",
-            title="SaaS",
-            fetched_at="2026-10-01T00:00:00Z",
-        )
-        db.add(subreddit)
-        db.flush()
-        db.add(models.SearchSubreddit(search_id=search.id, subreddit_id=subreddit.id))
-        db.commit()
         raise RuntimeError("pipeline failed")
 
     monkeypatch.setattr("app.routers.search.parse_data", failing_parse)
 
-    with pytest.raises(RuntimeError, match="pipeline failed"):
-        authorized_client.post("/search/", json={"query": "How do SaaS founders validate ideas?"})
+    res = authorized_client.post("/search/", json={"query": "How do SaaS founders validate ideas?"})
 
-    assert session.query(models.Search).filter(models.Search.query == "How do SaaS founders validate ideas?").first() is None
-    assert session.query(models.SearchSubreddit).count() == 0
-    assert session.query(models.Subreddits).filter(models.Subreddits.reddit_id == "t5_failed").count() == 1
+    assert res.status_code == 202
+    search_id = res.json()["id"]
+
+    session.expire_all()
+    search = session.query(models.Search).filter(models.Search.id == search_id).one()
+
+    assert search.status == "failed"
+    assert search.error == "The search could not be completed. Please try again later."
+    assert search.response is None
+
+    fetched = authorized_client.get(f"/search/{search_id}")
+    assert fetched.status_code == 200
+    assert fetched.json()["status"] == "failed"
+    assert fetched.json()["error"] == "The search could not be completed. Please try again later."
+
+
+def test_missing_reddit_urls_marks_search_as_failed(authorized_client, session, monkeypatch):
+    _stub_search_pipeline(
+        monkeypatch,
+        schemas.SearchResult(query="How do SaaS founders validate ideas?", response="unused", sources=[]),
+    )
+
+    def no_reddit_urls(query):
+        raise RuntimeError("The agent did not return any valid Reddit search URL")
+
+    monkeypatch.setattr("app.routers.search.reddit_url_generator", no_reddit_urls)
+
+    res = authorized_client.post("/search/", json={"query": "How do SaaS founders validate ideas?"})
+
+    assert res.status_code == 202
+    search_id = res.json()["id"]
+
+    session.expire_all()
+    search = session.query(models.Search).filter(models.Search.id == search_id).one()
+
+    assert search.status == "failed"
+    assert search.error == "No Reddit URL could be found for this search."
 
 
 def test_get_one_search(authorized_client, test_searches):
@@ -199,6 +225,7 @@ def test_get_one_search(authorized_client, test_searches):
     assert res.status_code == 200
     assert res.json()["id"] == search.id
     assert res.json()["query"] == search.query
+    assert res.json()["status"] == "pending"
 
 
 def test_get_one_search_not_found(authorized_client):
@@ -245,3 +272,46 @@ def test_delete_other_user_search_returns_404(authorized_client, session):
     res = authorized_client.delete(f"/search/{other_search.id}")
 
     assert res.status_code == 404
+
+
+def _add_searches(session, user_id, count, created_at):
+    session.add_all([
+        models.Search(user_id=user_id, query=f"search {created_at.isoformat()} {index}", created_at=created_at)
+        for index in range(count)
+    ])
+    session.commit()
+
+
+@pytest.mark.parametrize("query", ["", "ab", "a" * 256])
+def test_search_query_length_returns_422(authorized_client, query):
+    res = authorized_client.post("/search/", json={"query": query})
+
+    assert res.status_code == 422
+
+
+def test_search_limit_returns_429_before_pipeline(authorized_client, session, test_user, monkeypatch):
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("pipeline should not run")
+
+    monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
+    _add_searches(session, test_user["id"], 10, datetime.now(timezone.utc) - timedelta(hours=1))
+
+    res = authorized_client.post("/search/", json={"query": "one more search"})
+
+    assert res.status_code == 429
+    assert res.json()["detail"] == "You have reached the limit of 10 searches per 24 hours."
+
+
+def test_search_older_than_24_hours_does_not_count_toward_limit(authorized_client, session, test_user, monkeypatch):
+    _stub_search_pipeline(
+        monkeypatch,
+        schemas.SearchResult(query="allowed search", response="allowed", sources=[]),
+    )
+    now = datetime.now(timezone.utc)
+    _add_searches(session, test_user["id"], 9, now - timedelta(hours=1))
+    _add_searches(session, test_user["id"], 1, now - timedelta(hours=25))
+
+    res = authorized_client.post("/search/", json={"query": "allowed search"})
+
+    assert res.status_code == 202
+    assert res.json()["status"] == "pending"

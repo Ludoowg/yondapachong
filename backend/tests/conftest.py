@@ -29,13 +29,15 @@ def session():
 
 
 @pytest.fixture
-def client(session):
+def client(session, monkeypatch):
     def override_get_db():
         try: 
             yield session
         finally:
             session.close()
     app.dependency_overrides[get_db] = override_get_db
+    # Background search tasks must use the test database, not production SessionLocal.
+    monkeypatch.setattr("app.routers.search.SessionLocal", TestingSessionLocal)
     yield TestClient(app)
 
 
@@ -214,12 +216,14 @@ def test_searches(session, test_user):
         {
             "user_id": test_user["id"],
             "query": "How to validate a SaaS idea?",
-            "embedding": embedding.vectorisation([f"query: How to validate a SaaS idea?"])[0]
+            "embedding": [0.01] * 384,
+            "status": "pending",
         },
         {
             "user_id": test_user["id"],
             "query": "Best ways to reduce customer churn",
-            "embedding": embedding.vectorisation([f"query: Best ways to reduce customer churn"])[0]
+            "embedding": [0.01] * 384,
+            "status": "pending",
         },
     ]
 

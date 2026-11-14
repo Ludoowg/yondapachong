@@ -1,7 +1,7 @@
 from fastapi import Depends, Response, status, HTTPException, APIRouter
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from .. import models, schemas, utils
+from .. import models, schemas, oauth2, utils
 from ..database import get_db
 
 router = APIRouter(
@@ -9,17 +9,8 @@ router = APIRouter(
     tags=["User"]
 )
 
-@router.get("/", response_model=list[schemas.UserOut])
-def test_users(db: Session = Depends(get_db)):
-    users = db.query(models.User).all()
-    return users
-
-
-@router.get("/{id}", response_model=schemas.UserOut)
-def get_user(id: int, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.id == id).first()
-    if not user: 
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"user with id :{id} not found")
+@router.get("/me", response_model=schemas.UserOut)
+def get_current_user(user: models.User = Depends(oauth2.get_current_user)):
     return user
 
 
@@ -56,15 +47,22 @@ def create_user(user: schemas.User, db: Session = Depends(get_db)):
     return new_user
 
 
-@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_user(id: int, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.id == id)
-
-    if user.first() == None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-        detail=f"user with id: {id} does not exist")
-    
-    user.delete(synchronize_session=False)
-    db.commit()
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_current_user(db: Session = Depends(get_db), current_user: models.User = Depends(oauth2.get_current_user)):
+    try:
+        searches = db.query(models.Search).filter(models.Search.user_id == current_user.id).all()
+        for search in searches:
+            db.query(models.SearchComment).filter(models.SearchComment.search_id == search.id).delete(synchronize_session=False)
+            db.query(models.SearchPost).filter(models.SearchPost.search_id == search.id).delete(synchronize_session=False)
+            db.query(models.SearchSubreddit).filter(models.SearchSubreddit.search_id == search.id).delete(synchronize_session=False)
+            db.delete(search)
+        db.delete(current_user)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="database integrity error"
+        )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

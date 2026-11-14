@@ -1,22 +1,45 @@
+import logging
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.exc import IntegrityError
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Response
 from .. import schemas, models, oauth2
 from ..services.reddit.apify_collector import apify_collector
 from ..services.rag.embedding import generate_missing_embeddings
 from ..services.rag.rag_pipeline import rag_pipeline
 from ..services.reddit.reddit_data_parse import parse_data
 from ..services.reddit.reddit_url_generator import reddit_url_generator
-from ..database import get_db
+from ..database import get_db, SessionLocal
 from ..observability import langfuse
 from sqlalchemy.orm import Session, joinedload
 from ..services.rag import embedding
 
 from langfuse import observe, propagate_attributes
 
+logger = logging.getLogger(__name__)
+NO_REDDIT_URL_MESSAGE = "The agent did not return any valid Reddit search URL"
+
 router = APIRouter(
     prefix="/search",
     tags=["Search"]
 )
+
+SEARCH_LIMIT = 10
+SEARCH_WINDOW = timedelta(hours=24)
+
+
+def _enforce_search_limit(db: Session, user_id: int) -> None:
+    window_start = datetime.now(timezone.utc) - SEARCH_WINDOW
+    recent_searches = db.query(models.Search).filter(
+        models.Search.user_id == user_id,
+        models.Search.created_at >= window_start,
+    ).count()
+
+    if recent_searches >= SEARCH_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="You have reached the limit of 10 searches per 24 hours.",
+        )
 
 
 def _delete_search_records(db: Session, search_id: int) -> None:
@@ -24,6 +47,13 @@ def _delete_search_records(db: Session, search_id: int) -> None:
     db.query(models.SearchPost).filter(models.SearchPost.search_id == search_id).delete(synchronize_session=False)
     db.query(models.SearchSubreddit).filter(models.SearchSubreddit.search_id == search_id).delete(synchronize_session=False)
     db.query(models.Search).filter(models.Search.id == search_id).delete(synchronize_session=False)
+
+
+def _pipeline_error_message(error: Exception) -> str:
+    if isinstance(error, RuntimeError) and NO_REDDIT_URL_MESSAGE in str(error):
+        return "No Reddit URL could be found for this search."
+    return "The search could not be completed. Please try again later."
+
 
 @router.get("/", response_model=list[schemas.Search])
 def get_search(db: Session=Depends(get_db), user: models.User = Depends(oauth2.get_current_user)):
@@ -45,24 +75,83 @@ def get_one_search(id : int, db: Session=Depends(get_db), user: models.User = De
     capture_input=False,
     capture_output=False,
 )
-def run_search_pipeline(
+def run_search_pipeline(search_id: int) -> None:
+    db = SessionLocal()
+    try:
+        search = db.query(models.Search).filter(models.Search.id == search_id).first()
+        if search is None:
+            logger.warning("Search %s no longer exists; background pipeline skipped", search_id)
+            return
+
+        langfuse.update_current_span(
+            input={"query": search.query},
+            metadata={"route": "POST /search", "search_id": search_id},
+        )
+
+        try:
+            with propagate_attributes(
+                user_id=str(search.user_id),
+                tags=["rag", "search", "background"],
+                metadata={"feature": "reddit-rag-search"},
+            ):
+                items = apify_collector(reddit_url_generator(search.query).urls)
+                parse_data(items, db, search)
+                generate_missing_embeddings(db)
+                llm_response = rag_pipeline(search, db)
+
+            search.response = llm_response.response
+            search.sources = [
+                source.model_dump()
+                for source in llm_response.sources
+            ]
+            search.status = "done"
+            search.error = None
+            db.commit()
+            langfuse.update_current_span(
+                output={
+                    "status": "done",
+                    "source_count": len(llm_response.sources),
+                },
+                metadata={"search_id": search_id},
+            )
+        except Exception as error:
+            db.rollback()
+            logger.exception("Search pipeline failed for search_id=%s", search_id)
+            try:
+                failed_search = db.query(models.Search).filter(models.Search.id == search_id).first()
+                if failed_search is not None:
+                    failed_search.status = "failed"
+                    failed_search.error = _pipeline_error_message(error)
+                    db.commit()
+                    langfuse.update_current_span(
+                        output={"status": "failed", "error": failed_search.error},
+                        metadata={"search_id": search_id},
+                    )
+            except Exception:
+                db.rollback()
+                logger.exception("Could not persist failed status for search_id=%s", search_id)
+    except Exception:
+        db.rollback()
+        logger.exception("Unexpected background task failure for search_id=%s", search_id)
+    finally:
+        db.close()
+
+
+@router.post("/", status_code=status.HTTP_202_ACCEPTED, response_model=schemas.SearchAccepted)
+def create_search(
     search_data: schemas.SearchCreate,
-    db: Session,
-    user: models.User,
-) -> schemas.SearchResult:
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(oauth2.get_current_user),
+):
+    _enforce_search_limit(db, user.id)
 
-    langfuse.update_current_span(
-        input={"query": search_data.query},
-        metadata={"route": "POST /search"},
+    new_search = models.Search(
+        user_id=user.id,
+        query=search_data.query,
+        embedding=embedding.vectorisation([f"query: {search_data.query}"])[0],
+        status="pending",
     )
-
-    query_into_search = {
-        "user_id": user.id,
-        "query": search_data.query,
-        "embedding": embedding.vectorisation([f"query: {search_data.query}"])[0]
-    }
-
-    new_search = models.Search(**query_into_search)
 
     try:
         db.add(new_search)
@@ -70,54 +159,13 @@ def run_search_pipeline(
         db.refresh(new_search)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
-        detail="database integrity error")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="database integrity error",
+        )
 
-    search_id = new_search.id
-
-    try:
-        items = apify_collector(reddit_url_generator(search_data.query).urls)
-        parse_data(items, db, new_search)
-        generate_missing_embeddings(db)
-        llm_response = rag_pipeline(new_search, db)
-
-        new_search.response = llm_response.response
-        new_search.sources = [
-            source.model_dump()
-            for source in llm_response.sources
-        ]
-
-        db.commit()
-    except Exception:
-        db.rollback()
-        try:
-            _delete_search_records(db, search_id)
-            db.commit()
-        except Exception:
-            db.rollback()
-        raise
-
-    db.refresh(new_search)
-
-    langfuse.update_current_span(
-        output={
-            "response": llm_response.response,
-            "source_count": len(llm_response.sources),
-        },
-        metadata={"search_id": new_search.id},
-    )
-
-    return llm_response
-
-
-@router.post("/", status_code=status.HTTP_201_CREATED, response_model=schemas.SearchResult)
-def create_search(search_data: schemas.SearchCreate, db: Session=Depends(get_db), user: models.User = Depends(oauth2.get_current_user)):
-    with propagate_attributes(
-        user_id=str(user.id),
-        tags=["rag", "search"],
-        metadata={"feature": "reddit-rag-search"},
-    ):
-        return run_search_pipeline(search_data, db, user)
+    background_tasks.add_task(run_search_pipeline, new_search.id)
+    return schemas.SearchAccepted(id=new_search.id, status=new_search.status)
 
 
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)

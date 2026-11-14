@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .observability import langfuse
-from .routers import posts, user, auth, subreddits, comments, search
+from .routers import user, auth, search
 
 CORS_ORIGINS = [
     "http://localhost:3000",
@@ -32,9 +32,6 @@ app.add_middleware(
 
 app.include_router(user.router)
 app.include_router(auth.router)
-app.include_router(posts.router)
-app.include_router(subreddits.router)
-app.include_router(comments.router)
 app.include_router(search.router)
 
 
