@@ -54,13 +54,6 @@ def _enforce_no_pending_search(db: Session, user_id: int) -> None:
         )
 
 
-def _delete_search_records(db: Session, search_id: int) -> None:
-    db.query(models.SearchComment).filter(models.SearchComment.search_id == search_id).delete(synchronize_session=False)
-    db.query(models.SearchPost).filter(models.SearchPost.search_id == search_id).delete(synchronize_session=False)
-    db.query(models.SearchSubreddit).filter(models.SearchSubreddit.search_id == search_id).delete(synchronize_session=False)
-    db.query(models.Search).filter(models.Search.id == search_id).delete(synchronize_session=False)
-
-
 def _pipeline_error_message(error: Exception) -> str:
     if isinstance(error, RuntimeError) and NO_REDDIT_URL_MESSAGE in str(error):
         return "No Reddit URL could be found for this search."
@@ -71,13 +64,14 @@ def _pipeline_error_message(error: Exception) -> str:
 def get_search(db: Session=Depends(get_db), user: models.User = Depends(oauth2.get_current_user)):
 
     return db.query(models.Search).filter(
-        models.Search.user_id == user.id
+        models.Search.user_id == user.id,
+        models.Search.deleted_at.is_(None),
     ).order_by(models.Search.created_at.desc()).all()
 
 @router.get("/{id}", response_model=schemas.Search)
 def get_one_search(id : int, db: Session=Depends(get_db), user: models.User = Depends(oauth2.get_current_user)):
 
-    search = db.query(models.Search).options(joinedload(models.Search.subreddits), joinedload(models.Search.posts), joinedload(models.Search.comments)).filter(models.Search.user_id == user.id, models.Search.id == id).first()
+    search = db.query(models.Search).options(joinedload(models.Search.subreddits), joinedload(models.Search.posts), joinedload(models.Search.comments)).filter(models.Search.user_id == user.id, models.Search.id == id, models.Search.deleted_at.is_(None)).first()
     if not search:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"search with id {id} not found")
     return search
@@ -185,16 +179,22 @@ def create_search(
 @router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_search(id: int, db: Session = Depends(get_db), user: models.User = Depends(oauth2.get_current_user)):
 
-    search = db.query(models.Search).filter(models.Search.id == id, models.Search.user_id == user.id).first()
+    search = db.query(models.Search).filter(
+        models.Search.id == id,
+        models.Search.user_id == user.id,
+        models.Search.deleted_at.is_(None),
+    ).first()
 
     if search is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"search with id {id} does not exist")
 
-    try:
-        _delete_search_records(db, id)
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="database integrity error")
+    if search.status == "pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Une recherche en cours ne peut pas être supprimée.",
+        )
+
+    search.deleted_at = datetime.now(timezone.utc)
+    db.commit()
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

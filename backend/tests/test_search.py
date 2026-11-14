@@ -281,15 +281,46 @@ def test_get_search_unauthorized(client):
 
 
 def test_delete_search(authorized_client, test_searches, session):
-    search_id = test_searches[0].id
+    search = test_searches[0]
+    search.status = "done"
+    session.commit()
+    search_id = search.id
+    remaining_id = test_searches[1].id
 
     res = authorized_client.delete(f"/search/{search_id}")
 
     assert res.status_code == 204
 
-    search = (session.query(models.Search).filter(models.Search.id == search_id).first())
+    session.expire_all()
+    deleted = session.get(models.Search, search_id)
 
-    assert search is None
+    assert deleted is not None
+    assert deleted.deleted_at is not None
+    assert search_id not in [item["id"] for item in authorized_client.get("/search/").json()]
+    assert remaining_id in [item["id"] for item in authorized_client.get("/search/").json()]
+    assert authorized_client.get(f"/search/{search_id}").status_code == 404
+    assert authorized_client.delete(f"/search/{search_id}").status_code == 404
+
+
+def test_delete_pending_search_returns_409(authorized_client, test_searches, session, monkeypatch):
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("pipeline should not run")
+
+    monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
+    search_id = test_searches[0].id
+
+    res = authorized_client.delete(f"/search/{search_id}")
+
+    assert res.status_code == 409
+    assert res.json()["detail"] == "Une recherche en cours ne peut pas être supprimée."
+
+    session.expire_all()
+    search = session.get(models.Search, search_id)
+    assert search.status == "pending"
+    assert search.deleted_at is None
+
+    blocked = authorized_client.post("/search/", json={"query": "another search"})
+    assert blocked.status_code == 409
 
 
 def test_delete_search_not_found(authorized_client):
@@ -352,6 +383,43 @@ def test_pending_search_blocks_another_search(authorized_client, session, test_u
 
     monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
     session.add(models.Search(user_id=test_user["id"], query="already running", status="pending"))
+    session.commit()
+
+    res = authorized_client.post("/search/", json={"query": "another search"})
+
+    assert res.status_code == 409
+    assert res.json()["detail"] == "Une recherche est déjà en cours."
+
+
+def test_deleted_searches_still_count_toward_limit(authorized_client, session, test_user, monkeypatch):
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("pipeline should not run")
+
+    monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
+    _add_searches(session, test_user["id"], 10, datetime.now(timezone.utc) - timedelta(hours=1))
+    session.query(models.Search).update(
+        {models.Search.deleted_at: datetime.now(timezone.utc)},
+        synchronize_session=False,
+    )
+    session.commit()
+
+    res = authorized_client.post("/search/", json={"query": "one more search"})
+
+    assert res.status_code == 429
+    assert res.json()["detail"] == "You have reached the limit of 10 searches per 24 hours."
+
+
+def test_deleted_pending_search_still_blocks_another_search(authorized_client, session, test_user, monkeypatch):
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("pipeline should not run")
+
+    monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
+    session.add(models.Search(
+        user_id=test_user["id"],
+        query="already running",
+        status="pending",
+        deleted_at=datetime.now(timezone.utc),
+    ))
     session.commit()
 
     res = authorized_client.post("/search/", json={"query": "another search"})
