@@ -1,0 +1,43 @@
+[
+    {
+      "query": "How can I validate a SaaS idea before building it?",
+      "relevant_ids": ["saas_001", "saas_002", "saas_004"]
+    },
+    {
+      "query": "Why do I get exhausted so quickly during MMA rounds?",
+      "relevant_ids": ["mma_001", "mma_002"]
+    },
+    {
+      "query": "What is the difference between Kubernetes readiness and liveness probes?",
+      "relevant_ids": ["k8s_004", "k8s_005"]
+    },
+    {
+      "query": "How can I make my rabbit happier and less bored?",
+      "relevant_ids": ["rabbit_001", "rabbit_002"]
+    },
+    {
+      "query": "How should passwords be stored securely?",
+      "relevant_ids": ["cyber_002"]
+    },
+    {
+      "query": "Should I use a NodePort to expose a Kubernetes application?",
+      "relevant_ids": ["k8s_001", "k8s_002"]
+    },
+    {
+      "query": "How can I stop my rabbit from chewing my furniture?",
+      "relevant_ids": ["rabbit_005"]
+    },
+    {
+      "query": "How can I prevent SQL injection?",
+      "relevant_ids": ["cyber_001"]
+    },
+    {
+      "query": "What should I visit on my first trip to Japan?",
+      "relevant_ids": ["travel_001"]
+    },
+    {
+      "query": "How can I get my first customers for a SaaS?",
+      "relevant_ids": ["saas_005"]
+    }
+  ]
+

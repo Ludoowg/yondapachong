@@ -1,8 +1,9 @@
+import os, jwt
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
+from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-import jwt
 from jwt.exceptions import InvalidTokenError
 from sqlalchemy.orm import Session
 from . import models
@@ -11,9 +12,13 @@ from .database import get_db
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl='login')
 
-SECRET_KEY = "f9b74a9190b2086b9144abdf881bf9a973123d034f5ae98cb8cf0c58856e61c0"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+load_dotenv()
+
+SECRET_KEY = os.environ["SECRET_KEY"]
+ALGORITHM = os.environ["ALGORITHM"]
+ACCESS_TOKEN_EXPIRE_MINUTES = int(
+    os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"]
+)
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
     to_encode = data.copy()

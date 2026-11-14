@@ -1,6 +1,8 @@
 from .database import Base
 from sqlalchemy import Column, DateTime, Integer, String, Text, ForeignKey, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
+from pgvector.sqlalchemy import Vector
 
 class User(Base):
     __tablename__ = "users"
@@ -14,6 +16,8 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    searches = relationship("Search", back_populates="user")
 
 
 class Subreddits(Base): 
@@ -36,6 +40,8 @@ class Subreddits(Base):
     fetched_at = Column(DateTime(timezone=True), nullable=False)
 
     posts = relationship("Posts", back_populates="subreddit")
+
+    searches = relationship("Search", secondary="search_subreddits", back_populates="subreddits")
 
 
 class Posts(Base): 
@@ -63,6 +69,8 @@ class Posts(Base):
 
     comments = relationship("Comments", back_populates="post")
 
+    searches = relationship("Search", secondary="search_posts", back_populates="posts")
+
 
 class Comments(Base): 
     __tablename__ = "comments"
@@ -79,15 +87,86 @@ class Comments(Base):
 
     content = Column(Text, nullable=True)
 
+    url = Column(Text, nullable=False)
+
     created_at = Column(DateTime(timezone=True), nullable=False)
 
     fetched_at = Column(DateTime(timezone=True), nullable=False)
 
     post = relationship("Posts", back_populates="comments")
 
+    searches = relationship("Search", secondary="search_comments", back_populates="comments")
 
 
+class Search(Base):
+    __tablename__ = "searches"
+
+    id = Column(Integer, primary_key=True)
+
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+
+    query = Column(String(255), nullable=False)
+
+    response = Column(Text, nullable=True)
+
+    sources = Column(JSONB, nullable=True)
+
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    user = relationship("User", back_populates="searches")
+
+    subreddits = relationship("Subreddits", secondary="search_subreddits", back_populates="searches")
+
+    posts = relationship("Posts", secondary="search_posts", back_populates="searches")
+
+    comments = relationship("Comments", secondary="search_comments", back_populates="searches")
+
+    embedding = Column(Vector(384), nullable=True)
+
+    
+
+class SearchSubreddit(Base):
+    __tablename__ = "search_subreddits"
+
+    search_id = Column(Integer, ForeignKey("searches.id"), primary_key=True)
+
+    subreddit_id = Column(Integer, ForeignKey("subreddits.id"), primary_key=True)
 
 
+class SearchPost(Base):
+    __tablename__ = "search_posts"
+
+    search_id = Column(Integer, ForeignKey("searches.id"), primary_key=True)
+
+    post_id = Column(Integer, ForeignKey("posts.id"), primary_key=True)
 
 
+class SearchComment(Base):
+    __tablename__ = "search_comments"
+
+    search_id = Column(Integer, ForeignKey("searches.id"), primary_key=True)
+
+    comment_id = Column(Integer, ForeignKey("comments.id"), primary_key=True)
+
+
+class RagChunk(Base):
+    __tablename__ = "rag_chunks"
+
+    id = Column(Integer, primary_key=True)
+
+    source_type = Column(String(20), nullable=False)
+
+    post_id = Column(Integer, ForeignKey("posts.id"), nullable=True)
+
+    comment_id = Column(Integer, ForeignKey("comments.id"), nullable=True)
+
+    chunk_index = Column(Integer, nullable=False)
+
+    text = Column(Text, nullable=False)
+
+    start_char = Column(Integer, nullable=True)
+    end_char = Column(Integer, nullable=True)
+
+    embedding = Column(Vector(384), nullable=True)
+
+ 

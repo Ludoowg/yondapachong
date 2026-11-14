@@ -1,4 +1,5 @@
 from fastapi import Depends, Response, status, HTTPException, APIRouter
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -35,31 +36,37 @@ def get_comment(id: int, db: Session = Depends(get_db)):
     return comment
 
 
-@router.post(
-    "/",
-    status_code=status.HTTP_201_CREATED,
-    response_model=schemas.CommentOut
-)
-def create_comment(
-    comment: schemas.Comment,
-    db: Session = Depends(get_db)
-):
+@router.post("/", status_code=status.HTTP_201_CREATED, response_model=schemas.CommentOut)
+def create_comment(comment: schemas.Comment, db: Session = Depends(get_db)):
 
-    post = db.query(models.Posts).filter(
-        models.Posts.id == comment.post_id
-    ).first()
+    post = db.query(models.Posts).filter(models.Posts.id == comment.post_id).first()
 
     if post is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"post with id: {comment.post_id} does not exist"
         )
+    
+    existing_comment = db.query(models.Comments).filter(models.Comments.reddit_id == comment.reddit_id).first()
+
+    if existing_comment is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"comment with reddit_id {comment.reddit_id} already exists"
+        )
 
     new_comment = models.Comments(**comment.model_dump())
 
-    db.add(new_comment)
-    db.commit()
-    db.refresh(new_comment)
+    try:
+        db.add(new_comment)
+        db.commit()
+        db.refresh(new_comment)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="database integrity error"
+        )
 
     return new_comment
 

@@ -1,6 +1,6 @@
 from fastapi import Depends, Response, status, HTTPException, APIRouter
 from sqlalchemy.orm import Session
-
+from sqlalchemy.exc import IntegrityError
 from .. import models, schemas
 from ..database import get_db
 
@@ -35,46 +35,61 @@ def get_subreddit(id: int, db: Session = Depends(get_db)):
     return subreddit
 
 
-@router.post(
-    "/",
-    status_code=status.HTTP_201_CREATED,
-    response_model=schemas.SubredditOut
-)
-def create_subreddit(
-    subreddit: schemas.Subreddit,
-    db: Session = Depends(get_db)
-):
+@router.post("/", status_code=status.HTTP_201_CREATED, response_model=schemas.SubredditOut)
+def create_subreddit(subreddit: schemas.Subreddit, db: Session = Depends(get_db)):
+
+    
+    existing_subreddit = db.query(models.Subreddits).filter(models.Subreddits.reddit_id == subreddit.reddit_id).first()
+
+    if existing_subreddit is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+        detail=f"subreddit with reddit_id {subreddit.reddit_id} already exists")
 
     new_subreddit = models.Subreddits(**subreddit.model_dump())
 
-    db.add(new_subreddit)
-    db.commit()
-    db.refresh(new_subreddit)
+    try:
+        db.add(new_subreddit)
+        db.commit()
+        db.refresh(new_subreddit)
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="database integrity error"
+        )
 
     return new_subreddit
 
 
-@router.delete(
-    "/{id}",
-    status_code=status.HTTP_204_NO_CONTENT
-)
-def delete_subreddit(
-    id: int,
-    db: Session = Depends(get_db)
-):
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_subreddit(id: int, db: Session = Depends(get_db)):
 
-    subreddit = db.query(models.Subreddits).filter(
-        models.Subreddits.id == id
-    )
+    subreddit = db.query(models.Subreddits).filter(models.Subreddits.id == id)
 
     if subreddit.first() is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"subreddit with id: {id} does not exist"
         )
+    
+    post = db.query(models.Posts).filter(models.Posts.subreddit_id == id).first()
 
-    subreddit.delete(synchronize_session=False)
+    if post is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="cannot delete subreddit because it still has posts"
+        )
 
-    db.commit()
+    try:
+        subreddit.delete(synchronize_session=False)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="database integrity error"
+        )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

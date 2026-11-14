@@ -1,0 +1,217 @@
+[
+    {
+      "eval_id": "saas_001",
+      "source_type": "post",
+      "title": "Validate demand before building",
+      "text": "Before building my SaaS, I interviewed around twenty potential customers. I asked about their current workflow, the problems they faced, and whether they were already paying for another solution. Those conversations helped me understand whether the problem was important enough to solve.",
+      "url": "https://www.reddit.com/r/SaaS/comments/eval_saas_001"
+    },
+    {
+      "eval_id": "saas_002",
+      "source_type": "comment",
+      "title": "Landing page validation",
+      "text": "A simple landing page can help validate a SaaS idea before development. Explain the value proposition clearly, send targeted traffic to the page, and measure whether visitors join a waitlist or request access.",
+      "url": "https://www.reddit.com/r/SaaS/comments/eval_saas_002"
+    },
+    {
+      "eval_id": "saas_003",
+      "source_type": "post",
+      "title": "Pricing a small SaaS",
+      "text": "I tested several pricing tiers for my SaaS. The cheapest plan attracted many users but generated little revenue. Raising the price and focusing on businesses with a stronger need resulted in fewer customers but higher monthly recurring revenue.",
+      "url": "https://www.reddit.com/r/SaaS/comments/eval_saas_003"
+    },
+    {
+      "eval_id": "saas_004",
+      "source_type": "comment",
+      "title": "Do not ask if people like the idea",
+      "text": "When validating a product, avoid asking people whether they like your idea. People often say yes to be polite. Ask about their past behavior, current problems, existing tools, and what they have already tried instead.",
+      "url": "https://www.reddit.com/r/startups/comments/eval_saas_004"
+    },
+    {
+      "eval_id": "saas_005",
+      "source_type": "post",
+      "title": "Finding first SaaS customers",
+      "text": "My first SaaS customers came from niche online communities. I participated in discussions for several weeks, learned the terminology users were using, and contacted people who repeatedly mentioned the problem my product solved.",
+      "url": "https://www.reddit.com/r/Entrepreneur/comments/eval_saas_005"
+    },
+  
+    {
+      "eval_id": "mma_001",
+      "source_type": "post",
+      "title": "Improving cardio for MMA",
+      "text": "My MMA cardio improved when I combined long easy aerobic sessions with high intensity intervals. I stopped doing every session at maximum intensity. Zone 2 work helped my recovery while intervals prepared me for explosive rounds.",
+      "url": "https://www.reddit.com/r/MMA_Academy/comments/eval_mma_001"
+    },
+    {
+      "eval_id": "mma_002",
+      "source_type": "comment",
+      "title": "Cardio is also pacing",
+      "text": "A lot of beginners think their cardio is terrible when they are actually wasting energy. Staying tense, holding your breath, and throwing every strike at full power can exhaust you quickly. Learning to relax and control your pace matters.",
+      "url": "https://www.reddit.com/r/MMA_Academy/comments/eval_mma_002"
+    },
+    {
+      "eval_id": "mma_003",
+      "source_type": "post",
+      "title": "Improving takedown defense",
+      "text": "The biggest improvement to my takedown defense came from better stance, underhooks, head position, and learning to sprawl earlier. Repeated positional wrestling rounds helped much more than only drilling isolated techniques.",
+      "url": "https://www.reddit.com/r/wrestling/comments/eval_mma_003"
+    },
+    {
+      "eval_id": "mma_004",
+      "source_type": "comment",
+      "title": "Recovery between MMA sessions",
+      "text": "Training hard every day eventually reduced my performance. Adding one complete rest day, sleeping more, and making some technical sessions lower intensity allowed me to train more consistently throughout the week.",
+      "url": "https://www.reddit.com/r/MMA_Academy/comments/eval_mma_004"
+    },
+    {
+      "eval_id": "mma_005",
+      "source_type": "post",
+      "title": "Preparing for first amateur fight",
+      "text": "For my first amateur MMA fight I focused on a small number of reliable combinations, takedowns, wall escapes, and conditioning. Trying to learn too many new techniques during fight camp made training unnecessarily complicated.",
+      "url": "https://www.reddit.com/r/MMA/comments/eval_mma_005"
+    },
+  
+    {
+      "eval_id": "k8s_001",
+      "source_type": "post",
+      "title": "Difference between ClusterIP and NodePort",
+      "text": "ClusterIP exposes a Kubernetes Service only inside the cluster. NodePort opens a port on each worker node and forwards traffic to the Service, allowing access from outside the cluster when the node itself is reachable.",
+      "url": "https://www.reddit.com/r/kubernetes/comments/eval_k8s_001"
+    },
+    {
+      "eval_id": "k8s_002",
+      "source_type": "comment",
+      "title": "Why pods should not be accessed directly",
+      "text": "Pods are ephemeral and can be recreated with different IP addresses. Applications should generally communicate through Services instead of relying on individual Pod IPs because the Service provides a stable network endpoint.",
+      "url": "https://www.reddit.com/r/kubernetes/comments/eval_k8s_002"
+    },
+    {
+      "eval_id": "k8s_003",
+      "source_type": "post",
+      "title": "ReplicaSet basics",
+      "text": "A ReplicaSet ensures that a specified number of Pod replicas are running. If one Pod dies, the ReplicaSet controller creates another one. In most applications ReplicaSets are managed indirectly through Deployments.",
+      "url": "https://www.reddit.com/r/kubernetes/comments/eval_k8s_003"
+    },
+    {
+      "eval_id": "k8s_004",
+      "source_type": "comment",
+      "title": "Kubernetes readiness probes",
+      "text": "A readiness probe determines whether a container is ready to receive traffic. If the readiness check fails, Kubernetes removes the Pod from the Service endpoints without necessarily restarting the container.",
+      "url": "https://www.reddit.com/r/kubernetes/comments/eval_k8s_004"
+    },
+    {
+      "eval_id": "k8s_005",
+      "source_type": "post",
+      "title": "Liveness versus readiness",
+      "text": "Liveness probes and readiness probes solve different problems. A liveness probe can trigger a container restart when the application is stuck, while a readiness probe controls whether the Pod should currently receive requests.",
+      "url": "https://www.reddit.com/r/kubernetes/comments/eval_k8s_005"
+    },
+  
+    {
+      "eval_id": "rabbit_001",
+      "source_type": "post",
+      "title": "Keeping a rabbit entertained",
+      "text": "My rabbit became much more active after I added cardboard tunnels, digging boxes, chew toys, and different places to hide. Rotating the toys every few days kept the environment interesting without constantly buying new things.",
+      "url": "https://www.reddit.com/r/Rabbits/comments/eval_rabbit_001"
+    },
+    {
+      "eval_id": "rabbit_002",
+      "source_type": "comment",
+      "title": "Rabbit social interaction",
+      "text": "Rabbits are social animals. Spending time on the floor near them and allowing them to approach voluntarily can help build trust. Some rabbits may also benefit greatly from bonding with another compatible rabbit.",
+      "url": "https://www.reddit.com/r/Rabbits/comments/eval_rabbit_002"
+    },
+    {
+      "eval_id": "rabbit_003",
+      "source_type": "post",
+      "title": "Rabbit diet basics",
+      "text": "The foundation of an adult rabbit's diet should generally be unlimited grass hay. Fresh leafy greens can be added, while pellets are usually given in smaller quantities. Sudden diet changes can cause digestive problems.",
+      "url": "https://www.reddit.com/r/Rabbits/comments/eval_rabbit_003"
+    },
+    {
+      "eval_id": "rabbit_004",
+      "source_type": "comment",
+      "title": "Rabbit hiding behavior",
+      "text": "A rabbit hiding does not automatically mean it is unhappy. Rabbits naturally seek enclosed spaces because they are prey animals. Concern is more appropriate when hiding is combined with major changes in appetite, movement, or normal behavior.",
+      "url": "https://www.reddit.com/r/Rabbits/comments/eval_rabbit_004"
+    },
+    {
+      "eval_id": "rabbit_005",
+      "source_type": "post",
+      "title": "Rabbit chewing furniture",
+      "text": "Giving my rabbit safe alternatives reduced furniture chewing. I placed cardboard, untreated wood toys, and hay near the locations where the rabbit normally chewed and blocked access to electrical cables.",
+      "url": "https://www.reddit.com/r/Rabbits/comments/eval_rabbit_005"
+    },
+  
+    {
+      "eval_id": "cyber_001",
+      "source_type": "post",
+      "title": "Preventing SQL injection",
+      "text": "Parameterized queries are one of the most important protections against SQL injection. User-controlled values should be passed separately from the SQL statement instead of constructing queries by concatenating strings.",
+      "url": "https://www.reddit.com/r/cybersecurity/comments/eval_cyber_001"
+    },
+    {
+      "eval_id": "cyber_002",
+      "source_type": "comment",
+      "title": "Password hashing",
+      "text": "Passwords should not be stored using reversible encryption or plain hashing algorithms such as SHA-256 alone. Applications should use password hashing algorithms designed for this purpose, such as Argon2 or bcrypt, with appropriate parameters.",
+      "url": "https://www.reddit.com/r/webdev/comments/eval_cyber_002"
+    },
+    {
+      "eval_id": "cyber_003",
+      "source_type": "post",
+      "title": "Principle of least privilege",
+      "text": "The principle of least privilege means giving users and services only the permissions necessary to perform their tasks. Limiting permissions reduces the potential damage if an account or application is compromised.",
+      "url": "https://www.reddit.com/r/cybersecurity/comments/eval_cyber_003"
+    },
+    {
+      "eval_id": "cyber_004",
+      "source_type": "comment",
+      "title": "Why secrets should not be committed",
+      "text": "API keys and database passwords should not be committed to a Git repository. Even if the repository is private, secrets can leak through logs, screenshots, repository history, or accidental changes to visibility.",
+      "url": "https://www.reddit.com/r/devops/comments/eval_cyber_004"
+    },
+    {
+      "eval_id": "cyber_005",
+      "source_type": "post",
+      "title": "Software dependency vulnerabilities",
+      "text": "Keeping dependencies updated helps reduce exposure to known vulnerabilities. Automated dependency scanning can identify vulnerable package versions, but updates should still be tested because upgrading libraries can introduce compatibility issues.",
+      "url": "https://www.reddit.com/r/devops/comments/eval_cyber_005"
+    },
+  
+    {
+      "eval_id": "travel_001",
+      "source_type": "post",
+      "title": "Visiting Japan for the first time",
+      "text": "For a first trip to Japan, Tokyo, Kyoto, and Osaka provide a good mix of modern city life, temples, food, and nightlife. Trying to visit too many distant cities in one week can make the trip feel rushed.",
+      "url": "https://www.reddit.com/r/JapanTravel/comments/eval_travel_001"
+    },
+    {
+      "eval_id": "travel_002",
+      "source_type": "comment",
+      "title": "Using trains in Japan",
+      "text": "For most visitors, an IC transport card makes local trains and metro systems convenient. Long-distance travel can require separate tickets, and a nationwide rail pass is not automatically cheaper for every itinerary.",
+      "url": "https://www.reddit.com/r/JapanTravel/comments/eval_travel_002"
+    },
+    {
+      "eval_id": "travel_003",
+      "source_type": "post",
+      "title": "Avoid overplanning a trip",
+      "text": "I enjoyed my trip more after leaving free time between scheduled activities. A detailed itinerary can be useful, but planning every hour makes it harder to explore neighborhoods, restaurants, or unexpected places you discover.",
+      "url": "https://www.reddit.com/r/travel/comments/eval_travel_003"
+    },
+    {
+      "eval_id": "travel_004",
+      "source_type": "comment",
+      "title": "Choosing accommodation",
+      "text": "Staying close to a major train or metro station can save a surprising amount of time during a city trip. A cheaper hotel far outside the center may become less attractive when daily transportation time is considered.",
+      "url": "https://www.reddit.com/r/travel/comments/eval_travel_004"
+    },
+    {
+      "eval_id": "travel_005",
+      "source_type": "post",
+      "title": "Traveling with only carry-on luggage",
+      "text": "Packing for one week with carry-on luggage became easier when I stopped packing a separate outfit for every day. Neutral clothing, a small number of layers, and access to laundry made the bag much lighter.",
+      "url": "https://www.reddit.com/r/onebag/comments/eval_travel_005"
+    }
+  ]
