@@ -1,0 +1,40 @@
+.switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.option {
+  min-width: 36px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.option[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(17, 20, 24, 0.12);
+}
+
+.dark {
+  background: #1f242b;
+  border-color: #2a3038;
+}
+
+.dark .option {
+  color: #9aa3af;
+}
+
+.dark .option[aria-pressed='true'] {
+  background: #2f353e;
+  color: #ffffff;
+}
