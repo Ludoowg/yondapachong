@@ -1,0 +1,66 @@
+.answer {
+  font-size: 16.5px;
+  line-height: 1.7;
+  color: var(--text-body);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.answer p,
+.answer ul {
+  margin: 0;
+}
+
+.answer ul {
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.answer strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.citeGroup {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 3px;
+  vertical-align: 1px;
+}
+
+.cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--accent-soft-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+a.cite:hover,
+.citeActive {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.unlinked {
+  border-color: var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}

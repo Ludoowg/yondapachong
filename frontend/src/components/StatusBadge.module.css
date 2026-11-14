@@ -1,0 +1,56 @@
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.dot.done {
+  background: var(--success);
+}
+.dot.failed {
+  background: var(--danger);
+}
+.dot.pending {
+  background: var(--warning);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.badge.done {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+.badge.failed {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.badge.pending {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+.badge .dot {
+  width: 6px;
+  height: 6px;
+}
