@@ -18,21 +18,21 @@ def test_create_user_rejects_invalid_lengths(client, username, password):
     res = client.post("/users/", json={
         "username": username,
         "email": "valid@example.com",
-        "password_hash": password,
+        "password": password,
     })
 
     assert res.status_code == 422
 
 
 def test_create_user(client):
-    res = client.post("/users/", json={"username": "hello123", "email": "hello123@gmail.com", "password_hash": "password123"})
+    res = client.post("/users/", json={"username": "hello123", "email": "hello123@gmail.com", "password": "password123"})
     new_user = schemas.UserOut(**res.json())
     assert new_user.email == "hello123@gmail.com"
     assert res.status_code == 201
 
 
 def test_duplicate_user(client, test_user):
-    res = client.post("/users/", json={"username": "graaboum","email": "graagraa@gmail.com", "password_hash":"password123"})
+    res = client.post("/users/", json={"username": "graaboum","email": "graagraa@gmail.com", "password":"password123"})
     assert res.status_code == 409
     assert res.json().get("detail") == "username graaboum already exists"
 
@@ -124,11 +124,11 @@ def test_delete_current_user_unauthorized(client):
 
 def test_password_hashing(client, session):
 
-    data = {"username": "hello123", "email": "hello123@gmail.com", "password_hash": "password123"}
+    data = {"username": "hello123", "email": "hello123@gmail.com", "password": "password123"}
     res = client.post("/users/", json=data)
     assert res.status_code == 201
     db_user = session.query(models.User).filter(models.User.email == data["email"]).first()
     assert db_user is not None 
-    assert db_user.password_hash != data["password_hash"]
+    assert db_user.password_hash != data["password"]
 
 

@@ -4,10 +4,10 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 
-class User(BaseModel):
+class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=50)
     email: EmailStr
-    password_hash: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class UserOut(BaseModel):

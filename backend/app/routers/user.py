@@ -15,7 +15,7 @@ def get_current_user(user: models.User = Depends(oauth2.get_current_user)):
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED, response_model=schemas.UserOut)
-def create_user(user: schemas.User, db: Session = Depends(get_db)):
+def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
     existing_username = db.query(models.User).filter(models.User.username == user.username).first()
     existing_email = db.query(models.User).filter(models.User.email == user.email).first()
@@ -28,10 +28,11 @@ def create_user(user: schemas.User, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
         detail=f"account with this email already exists")
 
-    hash_password = utils.hash(user.password_hash)
-    user.password_hash = hash_password
-
-    new_user = models.User(**user.model_dump())
+    new_user = models.User(
+        username=user.username,
+        email=user.email,
+        password_hash=utils.hash(user.password),
+    )
 
     try:
         db.add(new_user)
