@@ -1,5 +1,6 @@
 from ... import models
 
+
 def reciprocal_rank_fusion(bm25_results: list[list[dict]], semantic_results: list[tuple[models.RagChunk, float]]):
 
     rrf_scores = {}

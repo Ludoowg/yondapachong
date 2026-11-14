@@ -1,8 +1,10 @@
-from app.database_test import TestingSessionLocal, engine
+from langfuse import propagate_attributes
+
 from app.database import Base
+from app.database_test import TestingSessionLocal, engine
 from app.observability import langfuse
 from app.services.rag.embedding import generate_missing_embeddings
-from langfuse import propagate_attributes
+
 from . import metrics
 from .retrieval_utils import get_retrieval_results, load_corpus, load_evaluation_dataset
 from .seed_chunk_corpus import seed_chunk_corpus

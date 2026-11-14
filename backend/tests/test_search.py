@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -110,8 +110,8 @@ def test_get_other_user_search_returns_404(authorized_client, session):
 
 def test_get_all_search(authorized_client, session, test_searches):
     older, newer = test_searches
-    older.created_at = datetime(2026, 10, 1, tzinfo=timezone.utc)
-    newer.created_at = datetime(2026, 10, 2, tzinfo=timezone.utc)
+    older.created_at = datetime(2026, 10, 1, tzinfo=UTC)
+    newer.created_at = datetime(2026, 10, 2, tzinfo=UTC)
 
     other_user = models.User(username="historyother", email="historyother@example.com", password_hash="fake")
     session.add(other_user)
@@ -119,7 +119,7 @@ def test_get_all_search(authorized_client, session, test_searches):
     session.add(models.Search(
         user_id=other_user.id,
         query="Private history",
-        created_at=datetime(2026, 10, 3, tzinfo=timezone.utc),
+        created_at=datetime(2026, 10, 3, tzinfo=UTC),
     ))
     session.commit()
 
@@ -369,7 +369,7 @@ def test_search_limit_returns_429_before_pipeline(authorized_client, session, te
         raise AssertionError("pipeline should not run")
 
     monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
-    _add_searches(session, test_user["id"], 10, datetime.now(timezone.utc) - timedelta(hours=1))
+    _add_searches(session, test_user["id"], 10, datetime.now(UTC) - timedelta(hours=1))
 
     res = authorized_client.post("/search/", json={"query": "one more search"})
 
@@ -396,9 +396,9 @@ def test_deleted_searches_still_count_toward_limit(authorized_client, session, t
         raise AssertionError("pipeline should not run")
 
     monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
-    _add_searches(session, test_user["id"], 10, datetime.now(timezone.utc) - timedelta(hours=1))
+    _add_searches(session, test_user["id"], 10, datetime.now(UTC) - timedelta(hours=1))
     session.query(models.Search).update(
-        {models.Search.deleted_at: datetime.now(timezone.utc)},
+        {models.Search.deleted_at: datetime.now(UTC)},
         synchronize_session=False,
     )
     session.commit()
@@ -418,7 +418,7 @@ def test_deleted_pending_search_still_blocks_another_search(authorized_client, s
         user_id=test_user["id"],
         query="already running",
         status="pending",
-        deleted_at=datetime.now(timezone.utc),
+        deleted_at=datetime.now(UTC),
     ))
     session.commit()
 
@@ -433,7 +433,7 @@ def test_search_older_than_24_hours_does_not_count_toward_limit(authorized_clien
         monkeypatch,
         schemas.SearchResult(query="allowed search", response="allowed", sources=[]),
     )
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     _add_searches(session, test_user["id"], 9, now - timedelta(hours=1))
     _add_searches(session, test_user["id"], 1, now - timedelta(hours=25))
 

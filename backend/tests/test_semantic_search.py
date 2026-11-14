@@ -1,9 +1,5 @@
-from app.services.rag import semantic_search
-from app.services.rag import embedding
-
-from app.services.rag import semantic_search
-from app.services.rag import embedding
 from app import models
+from app.services.rag import embedding, semantic_search
 
 
 def test_semantic_search(session, test_rag_chunks_with_embeddings, test_search_for_chunks):

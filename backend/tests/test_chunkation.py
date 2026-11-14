@@ -1,6 +1,6 @@
+from app import models
 from app.services.rag import chunkation
 from app.services.reddit import reddit_data_parse
-from app import models
 
 data = [
     {

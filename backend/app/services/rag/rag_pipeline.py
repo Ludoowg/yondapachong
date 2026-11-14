@@ -1,8 +1,8 @@
+from sqlalchemy.orm import Session
+
+from ... import models, schemas
 from .generation_utils import generate_response
 from .retrieval import retrieve
-from ... import models
-from sqlalchemy.orm import Session
-from ... import schemas
 
 
 def rag_pipeline(search: models.Search, db: Session) -> schemas.SearchResult:

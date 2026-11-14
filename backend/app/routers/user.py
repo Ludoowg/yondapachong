@@ -1,7 +1,8 @@
-from fastapi import Depends, Response, status, HTTPException, APIRouter
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from .. import models, schemas, oauth2, utils
+
+from .. import models, oauth2, schemas, utils
 from ..database import get_db
 
 router = APIRouter(
@@ -26,7 +27,7 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     
     if existing_email is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
-        detail=f"account with this email already exists")
+        detail="account with this email already exists")
 
     new_user = models.User(
         username=user.username,

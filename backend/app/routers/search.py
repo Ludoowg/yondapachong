@@ -1,20 +1,20 @@
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
+from langfuse import observe, propagate_attributes
 from sqlalchemy.exc import IntegrityError
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Response
-from .. import schemas, models, oauth2
-from ..services.reddit.apify_collector import apify_collector
+from sqlalchemy.orm import Session, joinedload
+
+from .. import models, oauth2, schemas
+from ..database import SessionLocal, get_db
+from ..observability import langfuse
+from ..services.rag import embedding
 from ..services.rag.embedding import generate_missing_embeddings
 from ..services.rag.rag_pipeline import rag_pipeline
+from ..services.reddit.apify_collector import apify_collector
 from ..services.reddit.reddit_data_parse import parse_data
 from ..services.reddit.reddit_url_generator import reddit_url_generator
-from ..database import get_db, SessionLocal
-from ..observability import langfuse
-from sqlalchemy.orm import Session, joinedload
-from ..services.rag import embedding
-
-from langfuse import observe, propagate_attributes
 
 logger = logging.getLogger(__name__)
 NO_REDDIT_URL_MESSAGE = "The agent did not return any valid Reddit search URL"
@@ -29,7 +29,7 @@ SEARCH_WINDOW = timedelta(hours=24)
 
 
 def _enforce_search_limit(db: Session, user_id: int) -> None:
-    window_start = datetime.now(timezone.utc) - SEARCH_WINDOW
+    window_start = datetime.now(UTC) - SEARCH_WINDOW
     recent_searches = db.query(models.Search).filter(
         models.Search.user_id == user_id,
         models.Search.created_at >= window_start,
@@ -194,7 +194,7 @@ def delete_search(id: int, db: Session = Depends(get_db), user: models.User = De
             detail="A search in progress cannot be deleted.",
         )
 
-    search.deleted_at = datetime.now(timezone.utc)
+    search.deleted_at = datetime.now(UTC)
     db.commit()
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

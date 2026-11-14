@@ -1,10 +1,11 @@
 from app import models
-from app.services.rag import BM25
+from app.services.rag import bm25
+
 
 def test_BM25_search(session, test_rag_chunks, test_search_for_chunks):
 
     query = ["Is SaaS hard as a solo founder?"]
-    results = BM25.BM25_search(query, session, test_search_for_chunks)
+    results = bm25.BM25_search(query, session, test_search_for_chunks)
     print(results)
 
     assert results is not None
@@ -25,7 +26,7 @@ def test_BM_25_search_no_rag(session, test_user):
     session.commit()
 
     query = ["Is SaaS hard as a solo founder?"]
-    results = BM25.BM25_search(query, session, search)
+    results = bm25.BM25_search(query, session, search)
 
     assert results == [[]]
 

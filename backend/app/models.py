@@ -1,8 +1,10 @@
-from .database import Base
-from sqlalchemy import Column, DateTime, Integer, String, Text, ForeignKey, func
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
-from pgvector.sqlalchemy import Vector
+
+from .database import Base
+
 
 class User(Base):
     __tablename__ = "users"

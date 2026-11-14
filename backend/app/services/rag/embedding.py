@@ -1,8 +1,9 @@
-import torch.nn.functional as F 
 import torch
-from torch import Tensor
-from transformers import AutoTokenizer, AutoModel
+import torch.nn.functional as F
 from sqlalchemy.orm import Session
+from torch import Tensor
+from transformers import AutoModel, AutoTokenizer
+
 from ... import models
 
 MODELE = 'intfloat/multilingual-e5-small'

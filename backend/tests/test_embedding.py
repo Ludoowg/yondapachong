@@ -1,5 +1,5 @@
-from app.services.rag.embedding import vectorisation, generate_missing_embeddings
 from app import models
+from app.services.rag.embedding import generate_missing_embeddings, vectorisation
 
 texts = [
     "passage: Python is a programming language often used for backend development, automation, data science, and artificial intelligence.",

@@ -1,9 +1,10 @@
-from dotenv import load_dotenv
-import jwt, os
-import pytest
-from app import schemas
-from app import models
+import os
 
+import jwt
+import pytest
+from dotenv import load_dotenv
+
+from app import models, schemas
 
 load_dotenv()
 

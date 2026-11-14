@@ -1,10 +1,17 @@
+from langfuse import propagate_attributes
+
 from app.database import Base
 from app.database_test import TestingSessionLocal, engine
 from app.observability import langfuse
 from app.services.rag.embedding import generate_missing_embeddings
 from app.services.rag.generation_utils import generate_response
-from langfuse import propagate_attributes
-from .llm_response_utils import backend_source_integrity, citation_usage, citation_validity, judge_response
+
+from .llm_response_utils import (
+    backend_source_integrity,
+    citation_usage,
+    citation_validity,
+    judge_response,
+)
 from .retrieval_utils import get_retrieval_results, load_corpus, load_evaluation_dataset
 from .seed_chunk_corpus import seed_chunk_corpus
 

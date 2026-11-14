@@ -1,5 +1,6 @@
 from app.services.rag import reranking
 
+
 def test_reranking(test_rag_chunks):
     rag1 = test_rag_chunks[0]
     rag2 = test_rag_chunks[1]

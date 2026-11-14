@@ -1,8 +1,9 @@
-from datetime import datetime, timezone
-from sqlalchemy.orm import Session
-from ..rag import chunkation
-from ... import models
+from datetime import UTC, datetime
 
+from sqlalchemy.orm import Session
+
+from ... import models
+from ..rag import chunkation
 
 
 def parse_date(date_string: str):
@@ -36,7 +37,7 @@ def parse_data(data: list[dict], db: Session, search: models.Search):
             "description": None,
             "weekly_active_users": None,
             "weekly_contributions": None,
-            "fetched_at": datetime.now(timezone.utc)
+            "fetched_at": datetime.now(UTC)
         }
 
         new_subreddit = models.Subreddits(**subreddit_data)

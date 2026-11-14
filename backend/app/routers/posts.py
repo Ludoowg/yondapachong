@@ -1,10 +1,9 @@
-from fastapi import Depends, Response, status, HTTPException, APIRouter
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import models, schemas, oauth2
+from .. import models, oauth2, schemas
 from ..database import get_db
-
 
 router = APIRouter(
     prefix="/posts",
@@ -43,7 +42,7 @@ def create_post(post: schemas.Post, db: Session = Depends(get_db), user: models.
 
     if existing_subreddit is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-        detail=f"the subreddit of the post doesn't exist")
+        detail="the subreddit of the post doesn't exist")
     
     existing_post = db.query(models.Posts).filter(models.Posts.reddit_id == post.reddit_id).first()
 

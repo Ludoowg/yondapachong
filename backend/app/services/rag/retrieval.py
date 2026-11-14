@@ -1,10 +1,10 @@
+from langfuse import observe
 from sqlalchemy.orm import Session
 
 from ... import models
 from ...observability import langfuse
-from . import BM25, embedding, hybrid_search, reranking, semantic_search
+from . import bm25, embedding, hybrid_search, reranking, semantic_search
 
-from langfuse import observe
 
 @observe(
     name="retrieve-context",
@@ -18,7 +18,7 @@ def retrieve(db: Session, search: models.Search, query: str) -> dict:
         metadata={"search_id": search.id},
     )
 
-    bm25_results = BM25.BM25_search([query], db, search)
+    bm25_results = bm25.BM25_search([query], db, search)
 
     query_embedding = embedding.vectorisation([f"query: {query}"])[0]
     semantic_results = semantic_search.semantic_search(db, search, query_embedding)

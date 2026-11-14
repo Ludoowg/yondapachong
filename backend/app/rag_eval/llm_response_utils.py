@@ -1,13 +1,12 @@
 import re
 
+from langfuse import observe, propagate_attributes
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import models, schemas
 from app.observability import langfuse
 from app.services.rag.generation_utils import client, response_usage_details
-
-from langfuse import observe, propagate_attributes
 
 JUDGE_MODEL = "gpt-6-astra"
 

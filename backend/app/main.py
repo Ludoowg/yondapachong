@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models
 from .database import SessionLocal
 from .observability import langfuse
-from .routers import user, auth, search
+from .routers import auth, search, user
 
 logger = logging.getLogger(__name__)
 INTERRUPTED_SEARCH_MESSAGE = "This search was interrupted. Please try again."

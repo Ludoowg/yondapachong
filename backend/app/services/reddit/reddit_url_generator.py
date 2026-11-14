@@ -1,9 +1,10 @@
-from pydantic import BaseModel
 from urllib.parse import urlparse
+
+from agents import Agent, Runner, WebSearchTool
+from pydantic import BaseModel
 
 from ...observability import langfuse
 
-from agents import Agent, Runner, WebSearchTool
 
 def valid_reddit_url(url: str) -> bool:
     parsed = urlparse(url)
@@ -17,10 +18,7 @@ def valid_reddit_url(url: str) -> bool:
     if "/search/" not in parsed.path:
         return False
 
-    if "/comments/" in parsed.path:
-        return False
-
-    return True
+    return "/comments/" not in parsed.path
 
 class OutputResponse(BaseModel):
         urls: list[str]

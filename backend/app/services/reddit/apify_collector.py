@@ -1,9 +1,10 @@
 import os
+
 from apify_client import ApifyClient
+from langfuse import observe
 
 from ...observability import langfuse
 
-from langfuse import observe
 
 @observe(
     name="collect-reddit-data",
@@ -52,10 +53,7 @@ def apify_collector(urls: list[str]):
         raise RuntimeError("Apify actor run did not return a result")
 
     # Fetch Actor results for immediate ingestion by the search workflow.
-    items = []
-
-    for item in client.dataset(run.default_dataset_id).iterate_items():
-        items.append(item)
+    items = list(client.dataset(run.default_dataset_id).iterate_items())
 
     langfuse.update_current_span(
         output={"item_count": len(items)},

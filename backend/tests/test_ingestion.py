@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from app.services.reddit import reddit_data_parse
 from app import models
+from app.services.reddit import reddit_data_parse
 
 data = [
     {
@@ -193,7 +193,7 @@ def test_parse_data_converts_dates(session):
     db_post = session.query(models.Posts).filter(models.Posts.reddit_id == data[1]["id"]).first()
     db_comment = session.query(models.Comments).filter(models.Comments.reddit_id == data[2]["id"]).first()
 
-    expected_date = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    expected_date = datetime(2026, 10, 1, tzinfo=UTC)
 
     assert db_community.fetched_at == expected_date
     assert db_post.created_at == expected_date

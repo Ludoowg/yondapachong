@@ -1,5 +1,4 @@
 import re
-from typing import Optional
 
 from dotenv import load_dotenv
 
@@ -17,7 +16,7 @@ EMAIL_PATTERN = re.compile(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
 SECRET_PATTERN = re.compile(r"\b(?:sk|pk)-(?:proj-|lf-)?[A-Za-z0-9_-]{12,}\b")
 
 
-def mask_otel_spans(*, params: MaskOtelSpansParams) -> Optional[MaskOtelSpansResult]:
+def mask_otel_spans(*, params: MaskOtelSpansParams) -> MaskOtelSpansResult | None:
     patches = {}
 
     for identifier, span in params.spans.items():

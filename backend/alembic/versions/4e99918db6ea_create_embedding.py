@@ -5,18 +5,18 @@ Revises: f14f869237b2
 Create Date: 2026-10-20 11:53:05.098216
 
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import pgvector
 import sqlalchemy as sa
 
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '4e99918db6ea'
-down_revision: Union[str, Sequence[str], None] = 'f14f869237b2'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = 'f14f869237b2'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

@@ -1,4 +1,4 @@
-from typing import Optional
+
 
 def chunk_text(chunk_size: int, chunk_overlap: int, text: str) -> list[dict]:
     
@@ -51,7 +51,7 @@ def chunk_text(chunk_size: int, chunk_overlap: int, text: str) -> list[dict]:
     return chunks
 
 
-def post_chunk(post_title: str, post_content: Optional[str]):
+def post_chunk(post_title: str, post_content: str | None):
     text = f"{post_title}\n\n{post_content or ''}"
 
     chunks = chunk_text(

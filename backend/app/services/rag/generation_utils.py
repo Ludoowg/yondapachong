@@ -1,12 +1,11 @@
 from dataclasses import dataclass
 
+from langfuse import observe
+from openai import OpenAI
 from sqlalchemy.orm import Session
 
 from ... import models, schemas
 from ...observability import langfuse
-
-from langfuse import observe
-from openai import OpenAI
 
 client = OpenAI()
 GENERATION_MODEL = "gpt-6-astra"

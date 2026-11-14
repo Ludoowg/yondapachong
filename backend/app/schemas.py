@@ -1,7 +1,6 @@
 from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserCreate(BaseModel):
@@ -25,22 +24,22 @@ class UserLogin(BaseModel):
 class Subreddit(BaseModel):
     reddit_id: str
     name: str
-    title: Optional[str] = None
-    description: Optional[str] = None
-    weekly_active_users: Optional[int] = None
-    weekly_contributions: Optional[int] = None
+    title: str | None = None
+    description: str | None = None
+    weekly_active_users: int | None = None
+    weekly_contributions: int | None = None
     fetched_at: datetime
 
 
 class SubredditOut(BaseModel):
     id: int
-    search_id: Optional[int] = None
+    search_id: int | None = None
     reddit_id: str
     name: str
-    title: Optional[str] = None
-    description: Optional[str] = None
-    weekly_active_users: Optional[int] = None
-    weekly_contributions: Optional[int] = None
+    title: str | None = None
+    description: str | None = None
+    weekly_active_users: int | None = None
+    weekly_contributions: int | None = None
     fetched_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -49,21 +48,21 @@ class SubredditOut(BaseModel):
 class Post(BaseModel):
     reddit_id: str
     subreddit_id: int
-    author: Optional[str] = None
+    author: str | None = None
     title: str
-    content: Optional[str] = None
+    content: str | None = None
     url: str
     created_at: datetime
     fetched_at: datetime
 
 class PostOut(BaseModel):
     id: int
-    search_id: Optional[int] = None
+    search_id: int | None = None
     reddit_id: str
     subreddit_id: int
-    author: Optional[str] = None
+    author: str | None = None
     title: str
-    content: Optional[str] = None
+    content: str | None = None
     url: str
     created_at: datetime
     fetched_at: datetime
@@ -74,21 +73,21 @@ class PostOut(BaseModel):
 class Comment(BaseModel):
     reddit_id: str
     post_id: int
-    author: Optional[str] = None
+    author: str | None = None
     title: str
-    content: Optional[str] = None
+    content: str | None = None
     url: str
     created_at: datetime
     fetched_at: datetime
 
 class CommentOut(BaseModel):
     id: int
-    search_id: Optional[int] = None
+    search_id: int | None = None
     reddit_id: str
     post_id: int
-    author: Optional[str] = None
+    author: str | None = None
     title: str
-    content: Optional[str] = None
+    content: str | None = None
     url: str
     created_at: datetime
     fetched_at: datetime
@@ -138,12 +137,12 @@ class SearchAccepted(BaseModel):
 class RagChunk(BaseModel):
     id: int
     source_type: str
-    post_id: Optional[int]
-    comment_id: Optional[int]
+    post_id: int | None
+    comment_id: int | None
     chunk_index: int
     text: str
-    start_char: Optional[int]
-    end_char: Optional[int]
+    start_char: int | None
+    end_char: int | None
 
 class Token(BaseModel):
     access_token: str

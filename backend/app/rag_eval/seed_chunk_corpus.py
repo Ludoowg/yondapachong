@@ -1,10 +1,12 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from sqlalchemy.orm import Session
+
 from app import models
 
 
 def seed_chunk_corpus(db: Session, corpus: list[dict]):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     rag_id_to_eval_id = {}
 
     user = models.User(

@@ -1,17 +1,18 @@
-import os, pytest 
+import os
+
+import pytest
 from dotenv import load_dotenv
 
 os.environ.setdefault("LANGFUSE_TRACING_ENABLED", "false")
 os.environ.setdefault("LANGFUSE_TRACING_ENVIRONMENT", "test")
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+
+from app import models
+from app.database import Base, get_db
+from app.database_test import TestingSessionLocal, engine
 from app.main import app
 from app.oauth2 import create_access_token
-from app.database import Base, get_db
-from app.database_test import engine, TestingSessionLocal
-from app import models
 from app.services.rag import embedding
 
 load_dotenv()
