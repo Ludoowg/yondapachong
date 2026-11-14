@@ -312,7 +312,7 @@ def test_delete_pending_search_returns_409(authorized_client, test_searches, ses
     res = authorized_client.delete(f"/search/{search_id}")
 
     assert res.status_code == 409
-    assert res.json()["detail"] == "Une recherche en cours ne peut pas être supprimée."
+    assert res.json()["detail"] == "A search in progress cannot be deleted."
 
     session.expire_all()
     search = session.get(models.Search, search_id)
@@ -357,7 +357,7 @@ def _add_searches(session, user_id, count, created_at):
     session.commit()
 
 
-@pytest.mark.parametrize("query", ["", "ab", "a" * 256])
+@pytest.mark.parametrize("query", ["", " ", "   ", "  ab  ", "ab", "a" * 256])
 def test_search_query_length_returns_422(authorized_client, query):
     res = authorized_client.post("/search/", json={"query": query})
 
@@ -388,7 +388,7 @@ def test_pending_search_blocks_another_search(authorized_client, session, test_u
     res = authorized_client.post("/search/", json={"query": "another search"})
 
     assert res.status_code == 409
-    assert res.json()["detail"] == "Une recherche est déjà en cours."
+    assert res.json()["detail"] == "A search is already in progress."
 
 
 def test_deleted_searches_still_count_toward_limit(authorized_client, session, test_user, monkeypatch):
@@ -425,7 +425,7 @@ def test_deleted_pending_search_still_blocks_another_search(authorized_client, s
     res = authorized_client.post("/search/", json={"query": "another search"})
 
     assert res.status_code == 409
-    assert res.json()["detail"] == "Une recherche est déjà en cours."
+    assert res.json()["detail"] == "A search is already in progress."
 
 
 def test_search_older_than_24_hours_does_not_count_toward_limit(authorized_client, session, test_user, monkeypatch):

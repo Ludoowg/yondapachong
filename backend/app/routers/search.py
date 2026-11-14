@@ -50,7 +50,7 @@ def _enforce_no_pending_search(db: Session, user_id: int) -> None:
     if pending_search is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Une recherche est déjà en cours.",
+            detail="A search is already in progress.",
         )
 
 
@@ -191,7 +191,7 @@ def delete_search(id: int, db: Session = Depends(get_db), user: models.User = De
     if search.status == "pending":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Une recherche en cours ne peut pas être supprimée.",
+            detail="A search in progress cannot be deleted.",
         )
 
     search.deleted_at = datetime.now(timezone.utc)

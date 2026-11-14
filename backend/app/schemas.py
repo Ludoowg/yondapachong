@@ -126,6 +126,7 @@ class Search(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 class SearchCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     query: str = Field(min_length=3, max_length=255)
 
 
