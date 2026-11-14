@@ -1,6 +1,8 @@
 from app import models, schemas
 from app.services.rag import rag_pipeline
+import pytest
 
+pytestmark = pytest.mark.integration
 
 def test_rag_pipeline(session, test_searches, test_rag_chunks_with_embeddings, test_rag_chunks, test_posts, test_comments):
     search = test_searches[0]
