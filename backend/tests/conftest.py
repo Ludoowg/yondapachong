@@ -36,8 +36,8 @@ def client(session, monkeypatch):
         finally:
             session.close()
     app.dependency_overrides[get_db] = override_get_db
-    # Background search tasks must use the test database, not production SessionLocal.
     monkeypatch.setattr("app.routers.search.SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr("app.main.fail_interrupted_searches", lambda: None)
     yield TestClient(app)
 
 

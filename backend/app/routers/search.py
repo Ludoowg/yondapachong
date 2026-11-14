@@ -42,6 +42,18 @@ def _enforce_search_limit(db: Session, user_id: int) -> None:
         )
 
 
+def _enforce_no_pending_search(db: Session, user_id: int) -> None:
+    pending_search = db.query(models.Search).filter(
+        models.Search.user_id == user_id,
+        models.Search.status == "pending",
+    ).first()
+    if pending_search is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Une recherche est déjà en cours.",
+        )
+
+
 def _delete_search_records(db: Session, search_id: int) -> None:
     db.query(models.SearchComment).filter(models.SearchComment.search_id == search_id).delete(synchronize_session=False)
     db.query(models.SearchPost).filter(models.SearchPost.search_id == search_id).delete(synchronize_session=False)
@@ -55,11 +67,12 @@ def _pipeline_error_message(error: Exception) -> str:
     return "The search could not be completed. Please try again later."
 
 
-@router.get("/", response_model=list[schemas.Search])
+@router.get("/", response_model=list[schemas.SearchListItem])
 def get_search(db: Session=Depends(get_db), user: models.User = Depends(oauth2.get_current_user)):
 
-    search = db.query(models.Search).options(joinedload(models.Search.subreddits), joinedload(models.Search.posts), joinedload(models.Search.comments)).filter(models.Search.user_id == user.id).all()
-    return search
+    return db.query(models.Search).filter(
+        models.Search.user_id == user.id
+    ).order_by(models.Search.created_at.desc()).all()
 
 @router.get("/{id}", response_model=schemas.Search)
 def get_one_search(id : int, db: Session=Depends(get_db), user: models.User = Depends(oauth2.get_current_user)):
@@ -145,6 +158,7 @@ def create_search(
     user: models.User = Depends(oauth2.get_current_user),
 ):
     _enforce_search_limit(db, user.id)
+    _enforce_no_pending_search(db, user.id)
 
     new_search = models.Search(
         user_id=user.id,

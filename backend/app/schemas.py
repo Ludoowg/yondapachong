@@ -103,6 +103,14 @@ class Source(BaseModel):
     url: str | None = None
 
 
+class SearchListItem(BaseModel):
+    id: int
+    query: str
+    status: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
 class Search(BaseModel):
     id: int
     user_id: int

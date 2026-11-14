@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app import models, schemas
+from app.database_test import TestingSessionLocal
+from app.main import INTERRUPTED_SEARCH_MESSAGE, fail_interrupted_searches
 
 
 def _stub_search_pipeline(monkeypatch, llm_response):
@@ -64,6 +66,31 @@ def test_create_search_uses_query_prefix(authorized_client, monkeypatch):
     assert received_texts == ["query: best SaaS ideas"]
 
 
+def test_startup_marks_pending_searches_as_failed(session, monkeypatch):
+    user = models.User(username="restarted", email="restarted@example.com", password_hash="hashed")
+    session.add(user)
+    session.flush()
+    pending = models.Search(user_id=user.id, query="still running", status="pending")
+    finished = models.Search(user_id=user.id, query="already done", status="done", response="ok")
+    session.add_all([pending, finished])
+    session.commit()
+    pending_id = pending.id
+    finished_id = finished.id
+
+    monkeypatch.setattr("app.main.SessionLocal", TestingSessionLocal)
+    fail_interrupted_searches()
+
+    session.expire_all()
+    interrupted = session.get(models.Search, pending_id)
+    completed = session.get(models.Search, finished_id)
+
+    assert interrupted.status == "failed"
+    assert interrupted.error == INTERRUPTED_SEARCH_MESSAGE
+    assert completed.status == "done"
+    assert completed.response == "ok"
+    assert completed.error is None
+
+
 def test_get_other_user_search_returns_404(authorized_client, session):
     other_user = models.User(username="otheruser", email="other@example.com", password_hash="fake")
 
@@ -81,14 +108,30 @@ def test_get_other_user_search_returns_404(authorized_client, session):
     assert res.status_code == 404
 
 
-def test_get_all_search(authorized_client, test_searches):
+def test_get_all_search(authorized_client, session, test_searches):
+    older, newer = test_searches
+    older.created_at = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    newer.created_at = datetime(2026, 10, 2, tzinfo=timezone.utc)
+
+    other_user = models.User(username="historyother", email="historyother@example.com", password_hash="fake")
+    session.add(other_user)
+    session.flush()
+    session.add(models.Search(
+        user_id=other_user.id,
+        query="Private history",
+        created_at=datetime(2026, 10, 3, tzinfo=timezone.utc),
+    ))
+    session.commit()
+
     res = authorized_client.get("/search/")
 
     assert res.status_code == 200
-    assert len(res.json()) == len(test_searches)
-
-    assert res.json()[0]["id"] == test_searches[0].id
-    assert res.json()[1]["id"] == test_searches[1].id
+    body = res.json()
+    assert [item["id"] for item in body] == [newer.id, older.id]
+    assert set(body[0]) == {"id", "query", "status", "created_at"}
+    assert "posts" not in body[0]
+    assert "comments" not in body[0]
+    assert "subreddits" not in body[0]
 
 
 def test_get_one_search_returns_linked_reddit_data(authorized_client, session, test_user):
@@ -116,10 +159,6 @@ def test_get_one_search_returns_linked_reddit_data(authorized_client, session, t
     assert res.json()["subreddits"][0]["name"] == "SaaS"
     assert res.json()["posts"][0]["url"] == "https://www.reddit.com/r/SaaS/comments/linked"
     assert res.json()["comments"][0]["content"] == "A landing page works"
-
-    listed = authorized_client.get("/search/")
-    match = next(item for item in listed.json() if item["id"] == search.id)
-    assert match["posts"][0]["title"] == "Validate"
 
 
 def test_search_persists_rag_response_and_sources(authorized_client, session, monkeypatch):
@@ -276,7 +315,12 @@ def test_delete_other_user_search_returns_404(authorized_client, session):
 
 def _add_searches(session, user_id, count, created_at):
     session.add_all([
-        models.Search(user_id=user_id, query=f"search {created_at.isoformat()} {index}", created_at=created_at)
+        models.Search(
+            user_id=user_id,
+            query=f"search {created_at.isoformat()} {index}",
+            created_at=created_at,
+            status="done",
+        )
         for index in range(count)
     ])
     session.commit()
@@ -300,6 +344,20 @@ def test_search_limit_returns_429_before_pipeline(authorized_client, session, te
 
     assert res.status_code == 429
     assert res.json()["detail"] == "You have reached the limit of 10 searches per 24 hours."
+
+
+def test_pending_search_blocks_another_search(authorized_client, session, test_user, monkeypatch):
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("pipeline should not run")
+
+    monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
+    session.add(models.Search(user_id=test_user["id"], query="already running", status="pending"))
+    session.commit()
+
+    res = authorized_client.post("/search/", json={"query": "another search"})
+
+    assert res.status_code == 409
+    assert res.json()["detail"] == "Une recherche est déjà en cours."
 
 
 def test_search_older_than_24_hours_does_not_count_toward_limit(authorized_client, session, test_user, monkeypatch):
