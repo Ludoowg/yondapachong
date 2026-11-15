@@ -82,8 +82,11 @@ jobs:
         uses: actions/setup-python@v6
         with: 
           python-version: "3.14"
+
+      - name: install torch cpu only
+        run: pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
         
-      - name: Backend dependencies
+      - name: install backend dependencies
         run: pip install -r requirements-dev.txt
 
       - name: Enable pgvector extension
@@ -133,3 +136,26 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+  docker-build:
+    needs:
+      - backend-quality
+      - backend-test
+      - frontend-test-build
+
+    runs-on: ubuntu-latest
+
+    steps: 
+      - name: Check out repo code
+        uses: actions/checkout@v6
+
+      - name: Build backend docker image
+        run: docker build -t yondapachong-backend ./backend
+
+      - name: Scan Docker image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: yondapachong-backend
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
