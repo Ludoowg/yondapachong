@@ -6,7 +6,7 @@ RUN apt-get update \
 
 WORKDIR /code
 
-COPY requirements.txt .
+COPY requirements.txt . 
 
 RUN python -m pip install --no-cache-dir --upgrade pip
 
