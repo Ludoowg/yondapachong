@@ -1,6 +1,7 @@
+import pytest
+
 from app import models, schemas
 from app.services.rag import rag_pipeline
-import pytest
 
 pytestmark = pytest.mark.integration
 
