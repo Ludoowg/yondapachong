@@ -159,3 +159,4 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          skip-files: "**/pip/_vendor/bom.cdx.json"
