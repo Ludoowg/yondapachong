@@ -8,16 +8,17 @@ WORKDIR /code
 
 COPY requirements.txt .
 
-RUN python -m pip install --no-cache-dir --upgrade \
-    pip \
-    setuptools \
-    wheel
+RUN python -m pip install --no-cache-dir --upgrade pip
 
 RUN pip install --no-cache-dir \
     torch==2.14.1 \
     --index-url https://download.pytorch.org/whl/cpu
 
 RUN pip install --no-cache-dir -r requirements.txt
+
+RUN python -m pip install --no-cache-dir --upgrade \
+    setuptools \
+    wheel
 
 COPY app ./app
 
