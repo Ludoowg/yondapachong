@@ -1,5 +1,6 @@
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,8 +10,10 @@ from . import models
 from .database import SessionLocal
 from .observability import langfuse
 from .routers import auth, search, user
+from .services.rag.reranking import MODELE_RERANK, _reranker_device, get_reranker
 
 logger = logging.getLogger(__name__)
+startup_logger = logging.getLogger("uvicorn.error")
 INTERRUPTED_SEARCH_MESSAGE = "This search was interrupted. Please try again."
 
 
@@ -41,9 +44,28 @@ def fail_interrupted_searches() -> None:
         db.close()
 
 
+def preload_reranker() -> None:
+    startup_logger.info("Loading reranker model %s", MODELE_RERANK)
+    started = time.perf_counter()
+    try:
+        model = get_reranker()
+    except Exception:
+        startup_logger.exception("Failed to load reranker model %s", MODELE_RERANK)
+        raise
+    duration = time.perf_counter() - started
+    startup_logger.info(
+        "Reranker model %s loaded on %s in %.3f seconds",
+        MODELE_RERANK,
+        _reranker_device(model),
+        duration,
+    )
+    startup_logger.info("Reranker initialization finished")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     fail_interrupted_searches()
+    preload_reranker()
     yield
     langfuse.flush()
 

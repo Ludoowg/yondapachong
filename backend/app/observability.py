@@ -1,6 +1,9 @@
 import re
+import time
+from contextlib import contextmanager
 
 from dotenv import load_dotenv
+from opentelemetry import trace
 
 load_dotenv()
 
@@ -44,3 +47,51 @@ def mask_otel_spans(*, params: MaskOtelSpansParams) -> MaskOtelSpansResult | Non
 langfuse = Langfuse(mask_otel_spans=mask_otel_spans)
 
 OpenAIAgentsInstrumentor().instrument()
+
+
+class _Observation:
+    def __init__(self, span):
+        self.span = span
+        self.metadata = {}
+
+    def update(self, *, metadata=None, **kwargs):
+        if metadata:
+            self.metadata.update(metadata)
+        if self.span is None:
+            return
+        if metadata is not None:
+            kwargs["metadata"] = dict(self.metadata)
+        if kwargs:
+            self.span.update(**kwargs)
+
+
+def _has_parent_span() -> bool:
+    context = trace.get_current_span().get_span_context()
+    return context.is_valid
+
+
+@contextmanager
+def observation(name: str, as_type: str = "span", metadata: dict | None = None, **kwargs):
+    started = time.perf_counter()
+    if not _has_parent_span():
+        current = _Observation(None)
+        try:
+            yield current
+        finally:
+            current.metadata["duration_ms"] = round((time.perf_counter() - started) * 1000, 3)
+        return
+
+    with langfuse.start_as_current_observation(
+        name=name,
+        as_type=as_type,
+        metadata=metadata,
+        **kwargs,
+    ) as span:
+        current = _Observation(span)
+        if metadata:
+            current.metadata.update(metadata)
+        try:
+            yield current
+        finally:
+            current.metadata["duration_ms"] = round((time.perf_counter() - started) * 1000, 3)
+            span.update(metadata=dict(current.metadata))

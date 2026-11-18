@@ -39,6 +39,7 @@ def client(session, monkeypatch):
     app.dependency_overrides[get_db] = override_get_db
     monkeypatch.setattr("app.routers.search.SessionLocal", TestingSessionLocal)
     monkeypatch.setattr("app.main.fail_interrupted_searches", lambda: None)
+    monkeypatch.setattr("app.main.preload_reranker", lambda: None)
     yield TestClient(app)
 
 
@@ -224,7 +225,7 @@ def test_searches(session, test_user):
             "user_id": test_user["id"],
             "query": "Best ways to reduce customer churn",
             "embedding": [0.01] * 384,
-            "status": "pending",
+            "status": "done",
         },
     ]
 

@@ -1,10 +1,14 @@
 from datetime import UTC, datetime, timedelta
+from threading import Barrier, Thread
 
 import pytest
+from fastapi import BackgroundTasks, HTTPException
+from sqlalchemy.exc import IntegrityError
 
 from app import models, schemas
 from app.database_test import TestingSessionLocal
 from app.main import INTERRUPTED_SEARCH_MESSAGE, fail_interrupted_searches
+from app.routers.search import create_search
 
 
 def _stub_search_pipeline(monkeypatch, llm_response):
@@ -441,3 +445,153 @@ def test_search_older_than_24_hours_does_not_count_toward_limit(authorized_clien
 
     assert res.status_code == 202
     assert res.json()["status"] == "pending"
+
+
+def _user(user_id):
+    return type("User", (), {"id": user_id})()
+
+
+def _post_search(user, query):
+    db = TestingSessionLocal()
+    background = BackgroundTasks()
+    try:
+        accepted = create_search(
+            schemas.SearchCreate(query=query),
+            background,
+            db,
+            user,
+        )
+        for task in background.tasks:
+            task.func(*task.args, **task.kwargs)
+        return accepted
+    except HTTPException as error:
+        return error
+    finally:
+        db.close()
+
+
+def _overlapping_vectorisation(parties):
+    barrier = Barrier(parties)
+    outcomes = []
+
+    def slow_vectorisation(texts):
+        barrier.wait(timeout=5)
+        return [[0.01] * 384]
+
+    def attempt(user, query):
+        outcomes.append(_post_search(user, query))
+
+    return slow_vectorisation, outcomes, attempt
+
+
+def test_concurrent_requests_allow_one_pending_search(session, monkeypatch):
+    user = models.User(username="racer", email="racer@example.com", password_hash="fake")
+    session.add(user)
+    session.commit()
+    user_id = user.id
+    pipeline_calls = []
+    slow_vectorisation, outcomes, attempt = _overlapping_vectorisation(2)
+
+    monkeypatch.setattr("app.routers.search.embedding.vectorisation", slow_vectorisation)
+    monkeypatch.setattr(
+        "app.routers.search.run_search_pipeline",
+        lambda search_id: pipeline_calls.append(search_id),
+    )
+
+    threads = [
+        Thread(target=attempt, args=(_user(user_id), "first concurrent search")),
+        Thread(target=attempt, args=(_user(user_id), "second concurrent search")),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    successes = [outcome for outcome in outcomes if isinstance(outcome, schemas.SearchAccepted)]
+    conflicts = [outcome for outcome in outcomes if isinstance(outcome, HTTPException)]
+
+    assert len(successes) == 1
+    assert successes[0].status == "pending"
+    assert len(conflicts) == 1
+    assert conflicts[0].status_code == 409
+    assert conflicts[0].detail == "A search is already in progress."
+    session.expire_all()
+    pending = session.query(models.Search).filter(
+        models.Search.user_id == user_id,
+        models.Search.status == "pending",
+    ).all()
+    assert len(pending) == 1
+    assert pipeline_calls == [successes[0].id]
+
+
+def test_concurrent_requests_from_different_users_both_succeed(session, monkeypatch):
+    first = models.User(username="racerone", email="racerone@example.com", password_hash="fake")
+    second = models.User(username="racertwo", email="racertwo@example.com", password_hash="fake")
+    session.add_all([first, second])
+    session.commit()
+    first_id = first.id
+    second_id = second.id
+    pipeline_calls = []
+    slow_vectorisation, outcomes, attempt = _overlapping_vectorisation(2)
+
+    monkeypatch.setattr("app.routers.search.embedding.vectorisation", slow_vectorisation)
+    monkeypatch.setattr(
+        "app.routers.search.run_search_pipeline",
+        lambda search_id: pipeline_calls.append(search_id),
+    )
+
+    threads = [
+        Thread(target=attempt, args=(_user(first_id), "first user search")),
+        Thread(target=attempt, args=(_user(second_id), "second user search")),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert len(outcomes) == 2
+    assert all(isinstance(outcome, schemas.SearchAccepted) for outcome in outcomes)
+    assert {outcome.status for outcome in outcomes} == {"pending"}
+    session.expire_all()
+    pending_users = {
+        row.user_id
+        for row in session.query(models.Search).filter(models.Search.status == "pending")
+    }
+    assert pending_users == {first_id, second_id}
+    assert sorted(pipeline_calls) == sorted(outcome.id for outcome in outcomes)
+
+
+def test_done_search_allows_another_search(authorized_client, session, test_user, monkeypatch):
+    monkeypatch.setattr("app.routers.search.embedding.vectorisation", lambda texts: [[0.01] * 384])
+    monkeypatch.setattr("app.routers.search.run_search_pipeline", lambda search_id: None)
+    session.add(models.Search(user_id=test_user["id"], query="already finished", status="done"))
+    session.commit()
+
+    res = authorized_client.post("/search/", json={"query": "a new search"})
+
+    assert res.status_code == 202
+    assert res.json()["status"] == "pending"
+
+
+def test_other_integrity_error_keeps_generic_detail(authorized_client, session, monkeypatch):
+    monkeypatch.setattr("app.routers.search.embedding.vectorisation", lambda texts: [[0.01] * 384])
+    pipeline_called = False
+
+    def fail_if_called(search_id):
+        nonlocal pipeline_called
+        pipeline_called = True
+
+    monkeypatch.setattr("app.routers.search.run_search_pipeline", fail_if_called)
+
+    def raise_other_integrity_error():
+        diag = type("Diag", (), {"constraint_name": "searches_user_id_fkey"})()
+        orig = type("Orig", (Exception,), {"diag": diag})("foreign key")
+        raise IntegrityError("INSERT INTO searches", {}, orig)
+
+    monkeypatch.setattr(session, "commit", raise_other_integrity_error)
+
+    res = authorized_client.post("/search/", json={"query": "integrity error"})
+
+    assert res.status_code == 409
+    assert res.json()["detail"] == "database integrity error"
+    assert pipeline_called is False

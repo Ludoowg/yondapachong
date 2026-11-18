@@ -18,6 +18,7 @@ from ..services.reddit.reddit_url_generator import reddit_url_generator
 
 logger = logging.getLogger(__name__)
 NO_REDDIT_URL_MESSAGE = "The agent did not return any valid Reddit search URL"
+PENDING_SEARCH_INDEX = "uq_searches_one_pending_per_user"
 
 router = APIRouter(
     prefix="/search",
@@ -40,6 +41,12 @@ def _enforce_search_limit(db: Session, user_id: int) -> None:
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="You have reached the limit of 10 searches per 24 hours.",
         )
+
+
+def _is_pending_search_conflict(error: IntegrityError) -> bool:
+    orig = getattr(error, "orig", None)
+    diag = getattr(orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == PENDING_SEARCH_INDEX
 
 
 def _enforce_no_pending_search(db: Session, user_id: int) -> None:
@@ -165,8 +172,13 @@ def create_search(
         db.add(new_search)
         db.commit()
         db.refresh(new_search)
-    except IntegrityError:
+    except IntegrityError as error:
         db.rollback()
+        if _is_pending_search_conflict(error):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A search is already in progress.",
+            )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="database integrity error",

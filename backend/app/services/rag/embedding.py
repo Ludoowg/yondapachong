@@ -1,3 +1,6 @@
+import contextvars
+import time
+
 import torch
 import torch.nn.functional as F
 from sqlalchemy.orm import Session
@@ -5,10 +8,19 @@ from torch import Tensor
 from transformers import AutoModel, AutoTokenizer
 
 from ... import models
+from ...observability import _has_parent_span, observation
 
 MODELE = 'intfloat/multilingual-e5-small'
 tokenizer = None
 model = None
+_untraced_load_ms: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "untraced_embedding_load_ms",
+    default=None,
+)
+_untraced_vectorisation: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
+    "untraced_vectorisation",
+    default=None,
+)
 
 def get_tokenizer():
     global tokenizer
@@ -27,6 +39,60 @@ def get_model():
     return model
 
 
+def _model_device(module) -> str:
+    try:
+        return next(module.parameters()).device.type
+    except (StopIteration, AttributeError):
+        return "cpu"
+
+
+def consume_untraced_load_ms():
+    duration = _untraced_load_ms.get()
+    _untraced_load_ms.set(None)
+    return duration
+
+
+def consume_untraced_vectorisation():
+    details = _untraced_vectorisation.get()
+    _untraced_vectorisation.set(None)
+    return details
+
+
+def ensure_loaded() -> None:
+    if tokenizer is not None and model is not None:
+        return
+
+    with observation(
+        "embedding-model-loading",
+        metadata={"model": MODELE},
+    ) as current:
+        get_tokenizer()
+        loaded = get_model()
+        current.update(metadata={"model": MODELE, "device": _model_device(loaded)})
+    if current.span is None:
+        _untraced_load_ms.set(current.metadata.get("duration_ms"))
+
+
+def embedding_metadata(text_count: int, dimensions: int | None, reused: bool) -> dict:
+    metadata = {
+        "model": MODELE,
+        "text_count": text_count,
+        "dimensions": dimensions,
+        "device": _model_device(model) if model is not None else None,
+        "batch_size": text_count,
+        "model_reused": reused,
+    }
+    prior_load = consume_untraced_load_ms()
+    if prior_load is not None:
+        metadata["prior_untraced_model_load_ms"] = prior_load
+    prior_vectorisation = consume_untraced_vectorisation()
+    if prior_vectorisation is not None:
+        metadata["prior_untraced_vectorisation_ms"] = prior_vectorisation["duration_ms"]
+        metadata["prior_untraced_vectorisation_text_count"] = prior_vectorisation["text_count"]
+        metadata["prior_untraced_vectorisation_dimensions"] = prior_vectorisation["dimensions"]
+    return metadata
+
+
 def vectorisation(texts: list[str]) -> list[list[float]]:
 
     def average_pool(last_hidden_states: Tensor, attention_mask: Tensor) -> Tensor:
@@ -43,6 +109,9 @@ def vectorisation(texts: list[str]) -> list[list[float]]:
 
     
 
+    ensure_loaded()
+    started = time.perf_counter()
+
     # Tokenize the input texts
     tokenizer = get_tokenizer()
     batch_dict = tokenizer(texts, max_length=512, padding=True, truncation=True, return_tensors='pt')
@@ -58,7 +127,14 @@ def vectorisation(texts: list[str]) -> list[list[float]]:
     # scores = (embeddings[:2] @ embeddings[2:].T) * 100
     # print(scores.tolist())y
 
-    return embeddings.tolist()
+    vectors = embeddings.tolist()
+    if not _has_parent_span():
+        _untraced_vectorisation.set({
+            "duration_ms": round((time.perf_counter() - started) * 1000, 3),
+            "text_count": len(texts),
+            "dimensions": len(vectors[0]) if vectors else None,
+        })
+    return vectors
 
 
 def generate_missing_embeddings(db: Session):
@@ -73,10 +149,18 @@ def generate_missing_embeddings(db: Session):
         for chunk in chunks
     ]
 
-    embeddings = vectorisation(texts)
+    reused = model is not None and tokenizer is not None
+    ensure_loaded()
+    with observation("document-embeddings", as_type="embedding", model=MODELE) as current:
+        embeddings = vectorisation(texts)
+        dimensions = len(embeddings[0]) if embeddings else None
+        current.update(
+            metadata=embedding_metadata(len(texts), dimensions, reused),
+            output={"text_count": len(texts), "dimensions": dimensions},
+        )
 
-    for chunk, embedding in zip(chunks, embeddings):
-        chunk.embedding = embedding
+    for chunk, vector in zip(chunks, embeddings):
+        chunk.embedding = vector
 
     db.commit()
 
