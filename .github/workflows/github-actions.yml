@@ -160,3 +160,28 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           skip-files: "**/pip/_vendor/bom.cdx.json"
+
+  aws-auth:
+    name: Authenticate GitHub Actions to AWS
+
+    needs:
+      - docker-build
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: aws connexion OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::683803166164:role/yondapachong-githubaction-ecr-role
+          aws-region: eu-west-3
+          role-session-name: yondapachong-github-actions
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
