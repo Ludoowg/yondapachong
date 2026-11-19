@@ -132,6 +132,14 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: artifact frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 1
+
   docker-build:
     needs:
       - backend-quality
@@ -240,3 +248,48 @@ jobs:
           service: yondapachong-backend-service
           wait-for-service-stability: true
           wait-max-delay-seconds: 15
+
+  frontend-deploy:
+
+    needs:
+      - frontend-test-build
+      - docker-build
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      S3_BUCKET: yondapachong-frontend-683803166164-eu-west-3-an
+      CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+
+    steps:
+      - name: get artifact frontend build
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+
+      - name: aws connexion OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::683803166164:role/yondapachong-githubaction-ecr-role
+          aws-region: eu-west-3
+
+      - name: deploy frontend S3
+        run: |
+          test -f frontend/dist/index.html
+
+          aws s3 sync frontend/dist/ \
+            "s3://$S3_BUCKET/" \
+            --delete
+
+      - name: Invalidate CloudFront cache
+        run: |
+          test -n "$CLOUDFRONT_DISTRIBUTION_ID"
+
+          aws cloudfront create-invalidation \
+            --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
+            --paths "/*"
