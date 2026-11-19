@@ -212,3 +212,31 @@ jobs:
         run: |
           echo "Image published successfully:"
           echo "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Get current ECS service task definition
+        id: current-task
+        run: |
+          TASK_DEF_ARN=$(aws ecs describe-services \
+            --cluster yondapachong-cluster \
+            --services yondapachong-backend-service \
+            --query 'services[0].taskDefinition' \
+            --output text)
+
+          echo "arn=$TASK_DEF_ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Render new ECS task definition
+        id: render-task
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition-arn: ${{ steps.current-task.outputs.arn }}
+          container-name: yondapachongdb
+          image: ${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
+
+      - name: Deploy backend to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-task.outputs.task-definition }}
+          cluster: yondapachong-cluster
+          service: yondapachong-backend-service
+          wait-for-service-stability: true
+          wait-max-delay-seconds: 15
