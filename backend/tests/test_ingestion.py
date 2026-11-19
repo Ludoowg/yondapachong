@@ -110,8 +110,8 @@ def test_parse_data_links_each_search_without_copying_rows(session):
     session.add(user)
     session.flush()
 
-    first_search = models.Search(user_id=user.id, query="saas")
-    second_search = models.Search(user_id=user.id, query="saas again")
+    first_search = models.Search(user_id=user.id, query="saas", status="pending")
+    second_search = models.Search(user_id=user.id, query="saas again", status="done")
     session.add_all([first_search, second_search])
     session.commit()
 
