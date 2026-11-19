@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from threading import Barrier, Thread
+from threading import Thread
 
 import pytest
 from fastapi import BackgroundTasks, HTTPException
@@ -12,7 +12,6 @@ from app.routers.search import create_search
 
 
 def _stub_search_pipeline(monkeypatch, llm_response):
-    monkeypatch.setattr("app.routers.search.embedding.vectorisation", lambda texts: [[0.01] * 384])
     monkeypatch.setattr(
         "app.routers.search.reddit_url_generator",
         lambda query: type("Urls", (), {"urls": ["https://www.reddit.com/r/SaaS/"]})(),
@@ -24,16 +23,10 @@ def _stub_search_pipeline(monkeypatch, llm_response):
 
 
 def test_create_search(authorized_client, session, monkeypatch):
-    fake_embedding = [0.01] * 384
-
-    def fake_vectorisation(texts):
-        return [fake_embedding]
-
     _stub_search_pipeline(
         monkeypatch,
         schemas.SearchResult(query="How do SaaS founders validate ideas?", response="Talk to customers.", sources=[]),
     )
-    monkeypatch.setattr("app.routers.search.embedding.vectorisation", fake_vectorisation)
 
     res = authorized_client.post("/search/", json={"query": "How do SaaS founders validate ideas?"})
 
@@ -46,28 +39,9 @@ def test_create_search(authorized_client, session, monkeypatch):
     search = session.query(models.Search).filter(models.Search.id == body["id"]).one()
 
     assert search.query == "How do SaaS founders validate ideas?"
-    assert search.embedding is not None
-    assert len(search.embedding) == 384
+    assert search.embedding is None
     assert search.status == "done"
     assert search.error is None
-
-
-def test_create_search_uses_query_prefix(authorized_client, monkeypatch):
-    received_texts = []
-
-    def fake_vectorisation(texts):
-        received_texts.extend(texts)
-        return [[0.01] * 384]
-
-    _stub_search_pipeline(
-        monkeypatch,
-        schemas.SearchResult(query="best SaaS ideas", response="saved", sources=[]),
-    )
-    monkeypatch.setattr("app.routers.search.embedding.vectorisation", fake_vectorisation)
-
-    authorized_client.post("/search/", json={"query": "best SaaS ideas"})
-
-    assert received_texts == ["query: best SaaS ideas"]
 
 
 def test_startup_marks_pending_searches_as_failed(session, monkeypatch):
@@ -470,18 +444,13 @@ def _post_search(user, query):
         db.close()
 
 
-def _overlapping_vectorisation(parties):
-    barrier = Barrier(parties)
+def _concurrent_attempts():
     outcomes = []
-
-    def slow_vectorisation(texts):
-        barrier.wait(timeout=5)
-        return [[0.01] * 384]
 
     def attempt(user, query):
         outcomes.append(_post_search(user, query))
 
-    return slow_vectorisation, outcomes, attempt
+    return outcomes, attempt
 
 
 def test_concurrent_requests_allow_one_pending_search(session, monkeypatch):
@@ -490,9 +459,8 @@ def test_concurrent_requests_allow_one_pending_search(session, monkeypatch):
     session.commit()
     user_id = user.id
     pipeline_calls = []
-    slow_vectorisation, outcomes, attempt = _overlapping_vectorisation(2)
+    outcomes, attempt = _concurrent_attempts()
 
-    monkeypatch.setattr("app.routers.search.embedding.vectorisation", slow_vectorisation)
     monkeypatch.setattr(
         "app.routers.search.run_search_pipeline",
         lambda search_id: pipeline_calls.append(search_id),
@@ -532,9 +500,8 @@ def test_concurrent_requests_from_different_users_both_succeed(session, monkeypa
     first_id = first.id
     second_id = second.id
     pipeline_calls = []
-    slow_vectorisation, outcomes, attempt = _overlapping_vectorisation(2)
+    outcomes, attempt = _concurrent_attempts()
 
-    monkeypatch.setattr("app.routers.search.embedding.vectorisation", slow_vectorisation)
     monkeypatch.setattr(
         "app.routers.search.run_search_pipeline",
         lambda search_id: pipeline_calls.append(search_id),
@@ -562,7 +529,6 @@ def test_concurrent_requests_from_different_users_both_succeed(session, monkeypa
 
 
 def test_done_search_allows_another_search(authorized_client, session, test_user, monkeypatch):
-    monkeypatch.setattr("app.routers.search.embedding.vectorisation", lambda texts: [[0.01] * 384])
     monkeypatch.setattr("app.routers.search.run_search_pipeline", lambda search_id: None)
     session.add(models.Search(user_id=test_user["id"], query="already finished", status="done"))
     session.commit()
@@ -574,7 +540,6 @@ def test_done_search_allows_another_search(authorized_client, session, test_user
 
 
 def test_other_integrity_error_keeps_generic_detail(authorized_client, session, monkeypatch):
-    monkeypatch.setattr("app.routers.search.embedding.vectorisation", lambda texts: [[0.01] * 384])
     pipeline_called = False
 
     def fail_if_called(search_id):

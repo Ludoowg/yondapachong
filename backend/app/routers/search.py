@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session, joinedload
 from .. import models, oauth2, schemas
 from ..database import SessionLocal, get_db
 from ..observability import langfuse
-from ..services.rag import embedding
 from ..services.rag.embedding import generate_missing_embeddings
 from ..services.rag.rag_pipeline import rag_pipeline
 from ..services.reddit.apify_collector import apify_collector
@@ -164,7 +163,6 @@ def create_search(
     new_search = models.Search(
         user_id=user.id,
         query=search_data.query,
-        embedding=embedding.vectorisation([f"query: {search_data.query}"])[0],
         status="pending",
     )
 
