@@ -6,8 +6,9 @@ Reddit holds a lot of first-hand experience (founders, developers, customers), b
 
 **[Live app](https://yondapachong.com)** · [Frontend README](frontend/README.md)
 
-<!-- Main screenshot: add docs/images/rag-answer.png, then uncomment the line below. -->
-<!-- ![A completed search: the answer with inline citations and the list of Reddit sources](docs/images/rag-answer.png) -->
+![A completed search: the answer with inline citations, the Reddit sources on the right and the search history on the left](docs/images/yondapachongresult.png)
+
+*A completed search, interface in French. Each numbered marker in the answer points to a source on the right, which links to the original Reddit post or comment.*
 
 ## Contents
 
@@ -44,59 +45,15 @@ The app is deployed at **[yondapachong.com](https://yondapachong.com)**. An acco
 <!-- Demo GIF: add docs/images/demo.gif (question → running → answer), then uncomment. -->
 <!-- ![Demo: asking a question and getting a cited answer](docs/images/demo.gif) -->
 
-<!-- Secondary screenshots: add the files, then uncomment.
-| Search in progress | Sign-in |
-| --- | --- |
-| ![Search in progress](docs/images/search-pending.png) | ![Sign-in page](docs/images/auth.png) |
--->
+While a search runs, the interface shows its progress and blocks a second search until the first one finishes:
+
+![A search in progress, with the pipeline steps and the elapsed time](docs/images/yondaresultpending.png)
 
 To try the interface without any API key, run the frontend in mock mode ([instructions](#frontend)) and sign in with `demo@example.com` / `password123`.
 
 ## Architecture
 
-### Application and AWS
-
-```mermaid
-flowchart TB
-    user(["Browser"])
-
-    subgraph edge["DNS and edge"]
-        r53["Route 53<br/>yondapachong.com"]
-        cf["CloudFront<br/>TLS certificate from ACM"]
-    end
-
-    subgraph static["Static frontend"]
-        s3["S3 bucket<br/>React build"]
-    end
-
-    subgraph vpc["VPC"]
-        alb["Application Load Balancer"]
-        ecs["ECS Fargate task<br/>FastAPI + embedding and reranker models"]
-        rds[("RDS PostgreSQL<br/>+ pgvector")]
-        nat["NAT Gateway"]
-    end
-
-    subgraph aws["AWS services used by the task"]
-        ecr["ECR<br/>backend images"]
-        sm["Secrets Manager"]
-        cw["CloudWatch Logs"]
-    end
-
-    subgraph ext["External services"]
-        openai["OpenAI API<br/>agent + answer generation"]
-        apify["Apify<br/>Reddit scraping"]
-        lf["Langfuse<br/>LLM tracing"]
-    end
-
-    user --> r53 --> cf
-    cf -- "default path" --> s3
-    cf -- "/api/*" --> alb --> ecs
-    ecs --> rds
-    ecs --> nat --> ext
-    ecr -. "image pull" .-> ecs
-    sm -. "secrets at task start" .-> ecs
-    ecs -. "logs" .-> cw
-```
+![End-to-end architecture: CI/CD, AWS infrastructure, RAG pipeline and external services](docs/images/awsschema.png)
 
 | Component | Role |
 | --- | --- |
@@ -112,39 +69,11 @@ flowchart TB
 
 The AWS resources were created in the console. They are not described as code in this repository; the GitHub Actions workflow only updates the existing ECS service, S3 bucket and CloudFront distribution.
 
-### CI/CD
-
-```mermaid
-flowchart LR
-    push(["Push to main"]) --> q & t & f
-
-    q["backend-quality<br/>Ruff · pip-audit"]
-    t["backend-test<br/>pytest + pgvector service"]
-    f["frontend-test-build<br/>npm audit · ESLint · Vitest · build"]
-
-    q & t & f --> d["docker-build<br/>build · Trivy scan · OIDC · push to ECR · deploy to ECS"]
-    d --> fd["frontend-deploy<br/>S3 sync · CloudFront invalidation"]
-    f -. "build artifact" .-> fd
-```
-
-Details in [CI/CD](#cicd).
-
 ## RAG pipeline
 
-A search goes from a question to a cited answer in six steps. Steps 1 to 6 run in a background task after the API has already answered the request.
+![RAG pipeline: indexing of Reddit content, then hybrid retrieval, reranking and cited generation](docs/images/ragpipeline.png)
 
-```mermaid
-flowchart TB
-    q["POST /search<br/>question saved as pending"] --> a
-    a["1. Find threads<br/>OpenAI agent + web search<br/>→ up to 7 Reddit search URLs"] --> s
-    s["2. Collect<br/>Apify Reddit scraper<br/>→ posts and comments"] --> i
-    i["3. Store and index<br/>deduplicate · chunk · embed<br/>→ PostgreSQL + pgvector"] --> b & v
-    b["4a. BM25<br/>top 30 chunks"] --> f
-    v["4b. Vector search<br/>top 30 chunks"] --> f
-    f["4c. Reciprocal rank fusion"] --> r
-    r["5. Rerank<br/>cross-encoder on top 20 → best 5"] --> g
-    g["6. Generate<br/>structured answer with source ids"] --> done["search saved as done<br/>(or failed with a reason)"]
-```
+A search goes from a question to a cited answer in six steps. Steps 1 to 6 run in a background task after the API has already answered the request.
 
 **0. Create the search** (`routers/search.py`). The API checks the daily limit and that no other search is running for this user, saves the search as `pending`, schedules the pipeline and returns `202` with the search id. The interface polls `GET /search/{id}` every 3 seconds.
 
@@ -191,8 +120,9 @@ Both scripts run against the `<DATABASE_NAME>_test` database and recreate its ta
 
 **Tracing.** Every search is traced in Langfuse as one tree: the agent call and URL validation, the Apify run, document and query embeddings, each retrieval stage, reranking and the final generation, with timings, result counts and token usage. Email addresses and API-key-like strings are masked before spans are sent.
 
-<!-- Langfuse screenshot: add docs/images/langfuse-trace.png, then uncomment. -->
-<!-- ![Langfuse trace of a search](docs/images/langfuse-trace.png) -->
+![Langfuse trace of a production search, with the duration of each pipeline step](docs/images/langfuse.png)
+
+In this production trace, the search took 4 min 23 s in total: 3 min 44 s for the Apify collection, about 20 s for reranking on CPU, 7 s for the agent and 7 s for the final answer. The trace is what shows where the time goes, and points to scraping as the first thing to optimise.
 
 ## Tech stack
 
@@ -244,6 +174,8 @@ The workflow is [`.github/workflows/github-actions.yml`](.github/workflows/githu
 | `frontend-test-build` | — | `npm ci`, `npm audit --audit-level=high`, ESLint, Vitest, type check and production build; uploads the build as an artifact |
 | `docker-build` | the three jobs above | Builds the backend image for `linux/amd64`, scans it with Trivy, assumes the AWS role via OIDC, pushes the image to ECR tagged with the commit SHA, renders a new ECS task definition from the current one with the new image, deploys it and waits for the service to be stable |
 | `frontend-deploy` | `frontend-test-build`, `docker-build` | Downloads the build artifact, syncs it to S3 with `--delete`, invalidates the CloudFront cache |
+
+![A successful run of the pipeline: the three check jobs, then the Docker build and deployment, then the frontend deployment](docs/images/githubaction.png)
 
 A few choices worth noting:
 
@@ -343,7 +275,7 @@ Tests marked `integration` call the real OpenAI API and are excluded from CI.
 - **Hybrid retrieval with rank fusion.** Keyword and semantic search fail on different queries. Reciprocal rank fusion combines them without tuning weights or normalising incompatible scores.
 - **A reranker on a short list.** Retrieval is tuned for recall (30 + 30 candidates), the cross-encoder for precision on the top 20. Only 5 passages reach the LLM, which keeps the prompt short and the citations meaningful.
 - **Local open-source models for embeddings and reranking.** No per-call cost and no data sent out for these steps, and multilingual models because questions and threads are not always in English. The trade-off is memory and CPU in the API container.
-- **Background tasks instead of a queue.** A search takes tens of seconds, so the API returns `202` immediately and the client polls. FastAPI's `BackgroundTasks` was enough for a first version and avoids running a broker and a worker service; the consequences are listed below.
+- **Background tasks instead of a queue.** A search takes from one to several minutes, so the API returns `202` immediately and the client polls. FastAPI's `BackgroundTasks` was enough for a first version and avoids running a broker and a worker service; the consequences are listed below.
 - **Database-level concurrency guard.** "One running search per user" is enforced by a partial unique index (`WHERE status = 'pending'`), not only by an application check, so two simultaneous requests cannot both start a search.
 - **ECS Fargate.** Runs the existing Docker image without managing servers or a Kubernetes cluster, and rolling deployments come from the ECS service.
 - **GitHub OIDC for deployment.** Removes the most common CI secret, long-lived AWS keys, at the cost of a one-time IAM trust setup.
