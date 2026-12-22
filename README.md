@@ -110,13 +110,27 @@ A search goes from a question to a cited answer in six steps. Steps 1 to 6 run i
 
 ```bash
 cd backend
+source .venv/bin/activate
 python -m app.rag_eval.eval_retrieval
 python -m app.rag_eval.eval_llm_response
 ```
 
 Both scripts run against the `<DATABASE_NAME>_test` database and recreate its tables. The generation evaluation calls the OpenAI API.
 
-<!-- Results table: add once the scripts have been run and the output kept. -->
+Retrieval results on this dataset:
+
+| Stage | Mean Recall@5 | MRR |
+| --- | --- | --- |
+| BM25 | 0.95 | 0.93 |
+| Vector search | 1.00 | 1.00 |
+| Hybrid (RRF) | 1.00 | 0.95 |
+| Hybrid + reranker | 1.00 | 1.00 |
+
+How to read these numbers:
+
+- **The dataset is small and nearly saturated.** The 30 chunks cover six unrelated topics (SaaS, MMA, Kubernetes, rabbits, security, travel), so vector search alone already finds every relevant chunk. It is a regression check that each stage works, not a benchmark that proves hybrid search beats vector search.
+- **The one hard query shows each stage's role.** For "How can I make my rabbit happier and less bored?", BM25 ranks travel chunks first because the wording differs from the relevant passages (Recall@5 0.5, reciprocal rank 0.33). Fusion inherits part of that error: both relevant chunks stay in the top 5, but the first of them only appears at rank 2. The reranker reads the question and each passage together and puts the relevant chunks back at ranks 1 and 2.
+- **Next step:** a larger dataset built from real collected threads, with several close chunks on the same topic, to measure where hybrid retrieval and reranking actually make a difference.
 
 **Tracing.** Every search is traced in Langfuse as one tree: the agent call and URL validation, the Apify run, document and query embeddings, each retrieval stage, reranking and the final generation, with timings, result counts and token usage. Email addresses and API-key-like strings are masked before spans are sent.
 
@@ -297,7 +311,7 @@ Tests marked `integration` call the real OpenAI API and are excluded from CI.
 
 1. Move the pipeline to a queue and a separate worker (for example SQS with a dedicated ECS service), with retries and timeouts on external calls.
 2. Describe the AWS infrastructure with Terraform or AWS CDK, and run migrations as a pipeline step.
-3. Run the evaluation in CI and publish the retrieval metrics.
+3. Build a harder evaluation set from real collected threads and run the evaluation in CI.
 4. Move authentication to an HttpOnly cookie.
 
 ## Repository layout
