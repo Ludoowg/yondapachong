@@ -3,4 +3,8 @@ __pycache__/
 *.pyc
 .ruff_cache/
 .DS_Store
+.vscode/
+.agents/
+skills-lock.json
+backend/reddit_data.json
 
